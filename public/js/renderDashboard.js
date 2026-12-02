@@ -44,106 +44,223 @@ export function renderDashboard() {
   refreshIcons();
 }
 
-function renderCompanyBar() {
-  const pillsContainer = document.getElementById('company-pills');
-  const banner = document.getElementById('active-company-banner');
-  const swatchEl = document.getElementById('active-company-swatch');
-  const nameEl = document.getElementById('active-company-name');
-  const noteEl = document.getElementById('active-company-note');
+export function renderCompanyDropdownOptions(searchTerm = '') {
+  const listContainer = document.getElementById('company-dropdown-list');
+  if (!listContainer || !state.summary) return;
 
-  if (!pillsContainer) return;
+  const companies = state.summary.companies || [];
+  const totalProjects = state.summary.projects?.length || 0;
+  const unassignedCount = state.summary.unassignedProjectsCount || 0;
+  const q = searchTerm.trim().toLowerCase();
+
+  const optionRowClass = (isActive) =>
+    isActive
+      ? 'company-option flex w-full items-center justify-between gap-2.5 rounded-xl bg-indigo-50/90 px-2.5 py-2 text-left transition dark:bg-emerald-500/15'
+      : 'company-option flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-100/80 dark:hover:bg-slate-800/80';
+
+  const checkIcon = (isActive) =>
+    isActive
+      ? '<i data-lucide="check" class="h-4 w-4 shrink-0 text-[#4F46E5] dark:text-[#10B981]"></i>'
+      : '<span class="h-4 w-4 shrink-0"></span>';
+
+  const items = [];
+
+  // 1. "ทุกบริษัท"
+  if (!q || 'ทุกบริษัท'.includes(q) || 'all'.includes(q)) {
+    const isAll = state.companyFilter === 'all';
+    items.push(`
+      <button
+        type="button"
+        role="option"
+        aria-selected="${isAll ? 'true' : 'false'}"
+        data-company-id="all"
+        class="${optionRowClass(isAll)}"
+      >
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#4F46E5] dark:bg-emerald-500/15 dark:text-[#10B981]">
+            <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="truncate text-xs font-bold text-slate-900 dark:text-white">ทุกบริษัท</p>
+            <p class="truncate text-[11px] text-slate-400 dark:text-slate-400">ภาพรวมทั้งหมดในบัญชี</p>
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700/80 dark:text-slate-300">${totalProjects}</span>
+          ${checkIcon(isAll)}
+        </div>
+      </button>
+    `);
+  }
+
+  // 2. User companies
+  const filteredCompanies = q
+    ? companies.filter(
+        (c) =>
+          (c.name || '').toLowerCase().includes(q) || (c.note || '').toLowerCase().includes(q)
+      )
+    : companies;
+
+  if (filteredCompanies.length > 0) {
+    items.push(`
+      <div class="px-2.5 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        บริษัทของคุณ (${filteredCompanies.length})
+      </div>
+    `);
+
+    for (const company of filteredCompanies) {
+      const isActive = state.companyFilter === company.id;
+      const count = company.metrics?.projectCount ?? 0;
+      const safeColor = /^#[0-9A-Fa-f]{6}$/.test(company.color || '') ? company.color : '#4F46E5';
+      items.push(`
+        <button
+          type="button"
+          role="option"
+          aria-selected="${isActive ? 'true' : 'false'}"
+          data-company-id="${escapeHtml(company.id)}"
+          class="${optionRowClass(isActive)}"
+        >
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm"
+              style="background-color: ${safeColor}"
+            >
+              <i data-lucide="building-2" class="h-3.5 w-3.5"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(company.name)}</p>
+              ${
+                company.note
+                  ? `<p class="truncate text-[11px] text-slate-400 dark:text-slate-400">${escapeHtml(company.note)}</p>`
+                  : ''
+              }
+            </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <span class="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700/80 dark:text-slate-300">${count}</span>
+            ${checkIcon(isActive)}
+          </div>
+        </button>
+      `);
+    }
+  } else if (q) {
+    items.push(`
+      <p class="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+        ไม่พบบริษัทที่ตรงกับ "${escapeHtml(searchTerm)}"
+      </p>
+    `);
+  }
+
+  // 3. "ไม่ระบุบริษัท" option (only shown when unassigned projects exist alongside companies, or currently active)
+  if (
+    unassignedCount > 0 &&
+    (companies.length > 0 || state.companyFilter === 'unassigned') &&
+    (!q || 'ไม่ระบุบริษัท'.includes(q))
+  ) {
+    const isUnassigned = state.companyFilter === 'unassigned';
+    items.push(`
+      <div class="my-1 border-t border-slate-100 dark:border-slate-700/70"></div>
+      <button
+        type="button"
+        role="option"
+        aria-selected="${isUnassigned ? 'true' : 'false'}"
+        data-company-id="unassigned"
+        class="${optionRowClass(isUnassigned)}"
+      >
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+            <i data-lucide="folder" class="h-3.5 w-3.5"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="truncate text-xs font-bold text-slate-700 dark:text-slate-200">ไม่ระบุบริษัท</p>
+            <p class="truncate text-[11px] text-slate-400 dark:text-slate-400">โปรเจกต์ที่ยังไม่จัดหมวดบริษัท</p>
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <span class="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700/80 dark:text-slate-300">${unassignedCount}</span>
+          ${checkIcon(isUnassigned)}
+        </div>
+      </button>
+    `);
+  }
+
+  listContainer.innerHTML = items.join('');
+  refreshIcons();
+}
+
+function renderCompanyBar() {
+  const triggerBadge = document.getElementById('company-trigger-badge');
+  const triggerName = document.getElementById('company-trigger-name');
+  const triggerCount = document.getElementById('company-trigger-count');
+  const searchWrap = document.getElementById('company-dropdown-search-wrap');
+  const searchInput = document.getElementById('company-dropdown-search');
+  const noteEl = document.getElementById('active-company-note');
+  const defaultActions = document.getElementById('company-default-actions');
+  const activeActions = document.getElementById('company-active-actions');
 
   const companies = state.summary?.companies || [];
   const totalProjects = state.summary?.projects?.length || 0;
   const unassignedCount = state.summary?.unassignedProjectsCount || 0;
-
-  const pillClass = (isActive) =>
-    isActive
-      ? 'company-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition bg-slate-900 text-white shadow-sm dark:bg-[#10B981] dark:text-slate-950 sm:text-[13px]'
-      : 'company-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:text-[13px]';
-
-  const countClass = (isActive) =>
-    isActive
-      ? 'tabular-nums rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold text-white dark:bg-slate-950/20 dark:text-slate-950'
-      : 'tabular-nums rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400';
-
-  const items = [];
-
-  // 1. "ทุกบริษัท" pill
-  const isAll = state.companyFilter === 'all';
-  items.push(`
-    <button
-      type="button"
-      role="tab"
-      aria-selected="${isAll ? 'true' : 'false'}"
-      data-company-id="all"
-      class="${pillClass(isAll)}"
-    >
-      <i data-lucide="layers" class="h-3.5 w-3.5 shrink-0 opacity-80"></i>
-      <span>ทุกบริษัท</span>
-      <span class="${countClass(isAll)}">${totalProjects}</span>
-    </button>
-  `);
-
-  // 2. User companies
-  for (const company of companies) {
-    const isActive = state.companyFilter === company.id;
-    const count = company.metrics?.projectCount ?? 0;
-    const safeColor = /^#[0-9A-Fa-f]{6}$/.test(company.color || '') ? company.color : '#4F46E5';
-    items.push(`
-      <button
-        type="button"
-        role="tab"
-        aria-selected="${isActive ? 'true' : 'false'}"
-        data-company-id="${escapeHtml(company.id)}"
-        class="${pillClass(isActive)}"
-      >
-        <span class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20" style="background-color: ${safeColor}"></span>
-        <span class="max-w-[160px] truncate">${escapeHtml(company.name)}</span>
-        <span class="${countClass(isActive)}">${count}</span>
-      </button>
-    `);
-  }
-
-  // 3. "ไม่ระบุบริษัท" pill (only shown when user has companies AND unassigned projects, or already selected)
-  if (unassignedCount > 0 && (companies.length > 0 || state.companyFilter === 'unassigned')) {
-    const isUnassigned = state.companyFilter === 'unassigned';
-    items.push(`
-      <button
-        type="button"
-        role="tab"
-        aria-selected="${isUnassigned ? 'true' : 'false'}"
-        data-company-id="unassigned"
-        class="${pillClass(isUnassigned)}"
-      >
-        <span class="h-2 w-2 shrink-0 rounded-full bg-slate-400"></span>
-        <span>ไม่ระบุบริษัท</span>
-        <span class="${countClass(isUnassigned)}">${unassignedCount}</span>
-      </button>
-    `);
-  }
-
-  pillsContainer.innerHTML = items.join('');
-
-  // Render Active Company Context Banner
   const activeCompany = getActiveCompany();
-  if (banner) {
-    if (activeCompany) {
-      banner.classList.remove('hidden');
-      banner.classList.add('flex');
-      const safeColor = /^#[0-9A-Fa-f]{6}$/.test(activeCompany.color || '')
-        ? activeCompany.color
-        : '#4F46E5';
-      if (swatchEl) swatchEl.style.backgroundColor = safeColor;
-      if (nameEl) nameEl.textContent = activeCompany.name;
-      if (noteEl) {
-        noteEl.textContent = activeCompany.note || '';
-        noteEl.classList.toggle('hidden', !activeCompany.note);
-      }
-    } else {
-      banner.classList.add('hidden');
-      banner.classList.remove('flex');
+
+  // 1. Update Dropdown Trigger appearance
+  if (activeCompany) {
+    const safeColor = /^#[0-9A-Fa-f]{6}$/.test(activeCompany.color || '')
+      ? activeCompany.color
+      : '#4F46E5';
+    const count = activeCompany.metrics?.projectCount ?? 0;
+    if (triggerBadge) {
+      triggerBadge.style.backgroundColor = safeColor;
+      triggerBadge.className =
+        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow-sm';
+      triggerBadge.innerHTML = '<i data-lucide="building-2" class="h-4 w-4"></i>';
     }
+    if (triggerName) triggerName.textContent = activeCompany.name;
+    if (triggerCount) triggerCount.textContent = `${count} โปรเจกต์`;
+  } else if (state.companyFilter === 'unassigned') {
+    if (triggerBadge) {
+      triggerBadge.style.backgroundColor = '';
+      triggerBadge.className =
+        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-200/80 text-slate-600 shadow-sm dark:bg-slate-700 dark:text-slate-200';
+      triggerBadge.innerHTML = '<i data-lucide="folder" class="h-4 w-4"></i>';
+    }
+    if (triggerName) triggerName.textContent = 'ไม่ระบุบริษัท';
+    if (triggerCount) triggerCount.textContent = `${unassignedCount} โปรเจกต์`;
+  } else {
+    if (triggerBadge) {
+      triggerBadge.style.backgroundColor = '';
+      triggerBadge.className =
+        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-[#4F46E5] shadow-sm dark:bg-emerald-500/15 dark:text-[#10B981]';
+      triggerBadge.innerHTML = '<i data-lucide="layers" class="h-4 w-4"></i>';
+    }
+    if (triggerName) triggerName.textContent = 'ทุกบริษัท';
+    if (triggerCount) triggerCount.textContent = `${totalProjects} โปรเจกต์`;
+  }
+
+  // 2. Toggle search input visibility inside dropdown (when 5+ companies)
+  if (searchWrap) {
+    searchWrap.classList.toggle('hidden', companies.length < 5);
+  }
+
+  // 3. Render dropdown option rows (preserving any live filter text)
+  renderCompanyDropdownOptions(searchInput?.value || '');
+
+  // 4. Optional Company Note & Right-Side Contextual Actions
+  if (noteEl) {
+    if (activeCompany?.note) {
+      noteEl.textContent = activeCompany.note;
+      noteEl.classList.remove('hidden');
+    } else {
+      noteEl.textContent = '';
+      noteEl.classList.add('hidden');
+    }
+  }
+
+  if (defaultActions && activeActions) {
+    const showActiveActions = Boolean(activeCompany);
+    defaultActions.classList.toggle('hidden', showActiveActions);
+    activeActions.classList.toggle('hidden', !showActiveActions);
+    activeActions.classList.toggle('flex', showActiveActions);
   }
 }
 

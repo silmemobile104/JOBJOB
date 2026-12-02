@@ -19,7 +19,7 @@ import {
   showBootLoader,
   toggleUserMenu
 } from './authUI.js';
-import { renderDashboard } from './renderDashboard.js';
+import { renderDashboard, renderCompanyDropdownOptions } from './renderDashboard.js';
 import { openDrawerShell, closeDrawerShell, renderDrawer, syncDrawerTabs } from './renderDrawer.js';
 import {
   closeAllModals,
@@ -65,6 +65,7 @@ async function enterAuthenticatedWorkspace(user, prefetchedSummary = null) {
   resetWorkspaceState();
   closeAllModals();
   closeDrawerShell();
+  closeCompanyDropdown();
   destroyExpenseChart();
   setSearchQuery('');
   showAppShell();
@@ -81,6 +82,7 @@ function exitToAuthScreen(errorMessage = '') {
   resetWorkspaceState();
   closeAllModals();
   closeDrawerShell();
+  closeCompanyDropdown();
   closeUserMenu();
   destroyExpenseChart();
   showAuthScreen({ errorMessage });
@@ -283,17 +285,77 @@ function bindNavigationEvents() {
   document.getElementById('mobile-fab-expense-btn')?.addEventListener('click', openQuickExpense);
 }
 
+function isCompanyDropdownOpen() {
+  const menu = document.getElementById('company-dropdown-menu');
+  return Boolean(menu && !menu.classList.contains('hidden'));
+}
+
+function closeCompanyDropdown() {
+  const menu = document.getElementById('company-dropdown-menu');
+  const trigger = document.getElementById('company-dropdown-trigger');
+  const chevron = document.getElementById('company-dropdown-chevron');
+  const searchInput = document.getElementById('company-dropdown-search');
+  if (menu) menu.classList.add('hidden');
+  if (trigger) trigger.setAttribute('aria-expanded', 'false');
+  if (chevron) chevron.classList.remove('rotate-180');
+  if (searchInput && searchInput.value) {
+    searchInput.value = '';
+    renderCompanyDropdownOptions('');
+  }
+}
+
+function toggleCompanyDropdown() {
+  if (isCompanyDropdownOpen()) {
+    closeCompanyDropdown();
+    return;
+  }
+  const menu = document.getElementById('company-dropdown-menu');
+  const trigger = document.getElementById('company-dropdown-trigger');
+  const chevron = document.getElementById('company-dropdown-chevron');
+  const searchWrap = document.getElementById('company-dropdown-search-wrap');
+  const searchInput = document.getElementById('company-dropdown-search');
+
+  if (menu) menu.classList.remove('hidden');
+  if (trigger) trigger.setAttribute('aria-expanded', 'true');
+  if (chevron) chevron.classList.add('rotate-180');
+  if (searchWrap && !searchWrap.classList.contains('hidden')) {
+    requestAnimationFrame(() => searchInput?.focus());
+  }
+}
+
 function bindDashboardEvents() {
-  // Company switcher pills (instant <1ms client-side KPI/Chart/Projects scoping)
-  document.getElementById('company-pills')?.addEventListener('click', (e) => {
-    const pill = e.target.closest('[data-company-id]');
-    if (!pill) return;
-    state.companyFilter = pill.dataset.companyId || 'all';
+  // Custom Company Dropdown open/close, search & option selection (<1ms scoping)
+  document.getElementById('company-dropdown-trigger')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCompanyDropdown();
+  });
+
+  document.getElementById('company-dropdown-search')?.addEventListener('input', (e) => {
+    renderCompanyDropdownOptions(e.target.value);
+  });
+
+  document.getElementById('company-dropdown-list')?.addEventListener('click', (e) => {
+    const option = e.target.closest('[data-company-id]');
+    if (!option) return;
+    state.companyFilter = option.dataset.companyId || 'all';
+    closeCompanyDropdown();
     renderDashboard();
+  });
+
+  document.getElementById('dropdown-add-company-btn')?.addEventListener('click', () => {
+    closeCompanyDropdown();
+    openCompanyModal(null);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (isCompanyDropdownOpen() && !e.target.closest('#company-dropdown-wrapper')) {
+      closeCompanyDropdown();
+    }
   });
 
   // Add company from top Company bar
   document.getElementById('add-company-btn')?.addEventListener('click', () => {
+    closeCompanyDropdown();
     openCompanyModal(null);
   });
 
@@ -858,6 +920,8 @@ function bindKeyboardShortcuts() {
     if (e.key === 'Escape') {
       if (isAnyModalOpen()) {
         closeTopModal();
+      } else if (isCompanyDropdownOpen()) {
+        closeCompanyDropdown();
       } else if (state.activeProjectId) {
         closeProjectDrawer();
       }
