@@ -5,8 +5,7 @@ const {
   APP_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
-  GOOGLE_CALLBACK_URL,
-  ALLOW_DEV_LOGIN
+  GOOGLE_CALLBACK_URL
 } = require('../config/env');
 const { getStorage, initStorage } = require('../storage');
 const { buildDashboardSummary } = require('../utils/metrics');
@@ -52,8 +51,13 @@ function createOAuthClient(req) {
   );
 }
 
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+function buildAuthConfig(req) {
+  return {
+    googleOAuthEnabled: isGoogleOAuthEnabled(),
+    googleGisEnabled: isGoogleGisEnabled(),
+    googleClientId: GOOGLE_CLIENT_ID || null,
+    callbackUrl: resolveCallbackUrl(req)
+  };
 }
 
 // GET /api/auth/me — returns current authenticated session + public auth capabilities
@@ -61,26 +65,14 @@ router.get('/api/auth/me', (req, res) => {
   res.json({
     authenticated: Boolean(req.user),
     user: req.user || null,
-    authConfig: {
-      googleOAuthEnabled: isGoogleOAuthEnabled(),
-      googleGisEnabled: isGoogleGisEnabled(),
-      googleClientId: GOOGLE_CLIENT_ID || null,
-      callbackUrl: resolveCallbackUrl(req),
-      devLoginEnabled: ALLOW_DEV_LOGIN
-    }
+    authConfig: buildAuthConfig(req)
   });
 });
 
-// GET /api/auth/bootstrap — single-request initial load (auth + dashboard summary in 1 round-trip!)
+// GET /api/auth/bootstrap — single-request initial load (auth + dashboard summary in 1 round-trip)
 router.get('/api/auth/bootstrap', async (req, res, next) => {
   try {
-    const authConfig = {
-      googleOAuthEnabled: isGoogleOAuthEnabled(),
-      googleGisEnabled: isGoogleGisEnabled(),
-      googleClientId: GOOGLE_CLIENT_ID || null,
-      callbackUrl: resolveCallbackUrl(req),
-      devLoginEnabled: ALLOW_DEV_LOGIN
-    };
+    const authConfig = buildAuthConfig(req);
 
     if (!req.user || !req.user.email) {
       return res.json({
@@ -236,43 +228,6 @@ router.post('/api/auth/google-token', async (req, res) => {
   } catch (err) {
     console.error('[JOBJOB Google Token Verify Error]', err.message);
     return res.status(401).json({ error: 'ไม่สามารถยืนยันตัวตนกับ Google ได้ กรุณาลองใหม่อีกครั้ง' });
-  }
-});
-
-// POST /api/auth/dev-login — local development email switcher (disabled automatically once GOOGLE_CLIENT_ID is set)
-router.post('/api/auth/dev-login', async (req, res, next) => {
-  try {
-    if (!ALLOW_DEV_LOGIN) {
-      return res.status(403).json({
-        error: 'โหมดทดสอบถูกปิดใช้งานแล้ว กรุณาเข้าสู่ระบบด้วย Google'
-      });
-    }
-
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const name = String(req.body?.name || '').trim();
-
-    if (!isValidEmail(email)) {
-      return res.status(400).json({ error: 'กรุณาระบุรูปแบบอีเมลให้ถูกต้อง (เช่น name@gmail.com)' });
-    }
-
-    const storage = getStorage();
-    const user = await storage.upsertUser({
-      email,
-      name: name || email.split('@')[0],
-      picture: ''
-    });
-
-    const sessionUser = {
-      email: user.email,
-      name: user.name,
-      picture: user.picture,
-      provider: 'dev'
-    };
-    setSessionCookie(res, sessionUser);
-
-    return res.json({ user: sessionUser });
-  } catch (err) {
-    return next(err);
   }
 });
 

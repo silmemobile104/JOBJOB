@@ -286,23 +286,20 @@ function renderProjectsList() {
     const emptyTitle = document.getElementById('empty-state-title');
     const emptySubtitle = document.getElementById('empty-state-subtitle');
     const emptyResetBtn = document.getElementById('empty-reset-btn');
-    const emptySeedBtn = document.getElementById('empty-seed-demo-btn');
 
     if (isBrandNewAccount) {
       if (emptyTitle) emptyTitle.textContent = 'ยังไม่มีโปรเจกต์ในบัญชีนี้';
       if (emptySubtitle) {
         const emailLabel = state.user?.email ? ` (${state.user.email})` : '';
-        emptySubtitle.textContent = `พื้นที่ทำงานของคุณ${emailLabel} พร้อมใช้งานแล้ว เริ่มสร้างโปรเจกต์แรก หรือทดลองโหลดชุดข้อมูลตัวอย่าง 5 โปรเจกต์`;
+        emptySubtitle.textContent = `พื้นที่ทำงานของคุณ${emailLabel} พร้อมใช้งานแล้ว กดปุ่ม "+ เพิ่มโปรเจกต์ใหม่" เพื่อเริ่มสร้างโปรเจกต์แรกของคุณ`;
       }
       emptyResetBtn?.classList.add('hidden');
-      emptySeedBtn?.classList.remove('hidden');
     } else {
       if (emptyTitle) emptyTitle.textContent = 'ไม่พบโปรเจกต์ที่ตรงกับเงื่อนไข';
       if (emptySubtitle) {
         emptySubtitle.textContent = 'ลองเปลี่ยนตัวกรองสถานะ ล้างคำค้นหา หรือสร้างโปรเจกต์ใหม่';
       }
       emptyResetBtn?.classList.remove('hidden');
-      emptySeedBtn?.classList.add('hidden');
     }
     return;
   }

@@ -4,7 +4,6 @@ const User = require('../models/User');
 const Project = require('../models/Project');
 const Task = require('../models/Task');
 const Expense = require('../models/Expense');
-const { generateSeedData } = require('./seedData');
 
 function isValidObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id);
@@ -105,91 +104,6 @@ class MongoAdapter {
     if (!owner) return null;
     const doc = await User.findOne({ email: owner }).lean();
     return normalizeLeanDoc(doc);
-  }
-
-  // ---- Scoped Demo Seeding ----
-  async seed({ force = false, ownerEmail } = {}) {
-    const owner = normalizeEmail(ownerEmail);
-    if (!owner) {
-      throw new Error('กรุณาระบุอีเมลสำหรับสร้างข้อมูลตัวอย่าง');
-    }
-
-    const existing = await Project.countDocuments({ ownerEmail: owner });
-    if (!force && existing > 0) {
-      const [tasksCount, expensesCount] = await Promise.all([
-        Task.countDocuments({ ownerEmail: owner }),
-        Expense.countDocuments({ ownerEmail: owner })
-      ]);
-      return {
-        seeded: false,
-        counts: { projects: existing, tasks: tasksCount, expenses: expensesCount }
-      };
-    }
-
-    if (force) {
-      await Promise.all([
-        Expense.deleteMany({ ownerEmail: owner }),
-        Task.deleteMany({ ownerEmail: owner }),
-        Project.deleteMany({ ownerEmail: owner })
-      ]);
-    }
-
-    const seed = generateSeedData(owner);
-    const idMap = new Map();
-
-    // Insert all 5 demo projects in a single DB round trip
-    const insertedProjects = await Project.insertMany(
-      seed.projects.map((p) => ({
-        ownerEmail: owner,
-        name: p.name,
-        description: p.description,
-        category: p.category,
-        status: p.status,
-        budget: p.budget,
-        deadline: p.deadline ? new Date(p.deadline) : null,
-        createdAt: new Date(p.createdAt),
-        updatedAt: new Date(p.updatedAt)
-      }))
-    );
-
-    seed.projects.forEach((p, idx) => {
-      idMap.set(p.id, insertedProjects[idx]._id);
-    });
-
-    const taskDocs = seed.tasks.map((t) => ({
-      ownerEmail: owner,
-      projectId: idMap.get(t.projectId),
-      title: t.title,
-      status: t.status,
-      priority: t.priority,
-      note: t.note,
-      dueDate: t.dueDate ? new Date(t.dueDate) : null,
-      createdAt: new Date(t.createdAt),
-      updatedAt: new Date(t.updatedAt)
-    }));
-
-    const expenseDocs = seed.expenses.map((e) => ({
-      ownerEmail: owner,
-      projectId: idMap.get(e.projectId),
-      title: e.title,
-      category: e.category,
-      amount: e.amount,
-      date: e.date ? new Date(e.date) : new Date(),
-      note: e.note,
-      receiptUrl: e.receiptUrl,
-      createdAt: new Date(e.createdAt)
-    }));
-
-    await Promise.all([Task.insertMany(taskDocs), Expense.insertMany(expenseDocs)]);
-
-    return {
-      seeded: true,
-      counts: {
-        projects: insertedProjects.length,
-        tasks: taskDocs.length,
-        expenses: expenseDocs.length
-      }
-    };
   }
 
   async _touchProject(projectId, ownerEmail) {

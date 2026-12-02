@@ -36,7 +36,7 @@ npm start
    GOOGLE_CALLBACK_URL=http://localhost:3000/auth/google/callback
    SESSION_SECRET=your-long-random-secret
    ```
-4. รีสตาร์ตเซิร์ฟเวอร์ — ปุ่ม **"เข้าสู่ระบบด้วย Google"** จะเปิดใช้งานจริงทันที (และโหมดทดสอบ Dev Mode จะถูกปิดอัตโนมัติ)
+4. รีสตาร์ตเซิร์ฟเวอร์ — ปุ่ม **"เข้าสู่ระบบด้วย Google"** จะพร้อมใช้งานทันที
 
 ### การ Deploy ขึ้น Vercel
 1. ไปที่ https://vercel.com/new → Import Git Repository (`JOBJOB`)
@@ -52,12 +52,8 @@ npm start
    - **Authorized redirect URIs:** `https://jobjob.vercel.app/auth/google/callback`
 
 ### ฐานข้อมูล (MongoDB + Local JSON Fallback)
-- หากยังไม่ได้ตั้งค่า `MONGODB_URI` ในไฟล์ `.env` ระบบจะสลับไปใช้ฐานข้อมูลไฟล์ JSON ภายในเครื่อง (`data/db.json`) พร้อมข้อมูลตัวอย่างภาษาไทย 5 โปรเจกต์ให้อัตโนมัติ
-- หากต้องการเชื่อมต่อ MongoDB ให้คัดลอก `.env.example` เป็น `.env` แล้วระบุ `MONGODB_URI`
-- รีเซ็ตข้อมูลตัวอย่างใหม่ได้ตลอดเวลาด้วยคำสั่ง:
-  ```bash
-  npm run seed -- --force
-  ```
+- เชื่อมต่อ MongoDB ผ่านตัวแปร `MONGODB_URI` หรือ `MONGO_URI` ในไฟล์ `.env`
+- หากไม่ได้ตั้งค่า MongoDB ในเครื่อง ระบบจะเก็บข้อมูลในไฟล์ JSON ภายในเครื่อง (`data/db.json`) ให้อัตโนมัติ โดยแยกข้อมูลตามอีเมลที่ล็อกอินทั้งหมด
 
 ## REST API Endpoints
 - `GET /api/dashboard/summary` — สรุป KPI, สัดส่วนหมวดหมู่, รายการเบิกจ่ายล่าสุด และรายการโปรเจกต์ทั้งหมด

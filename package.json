@@ -6,7 +6,6 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "seed": "node server/seed.js",
     "copy:vendor": "node scripts/copy-vendor.js",
     "build:css": "tailwindcss -i ./public/css/input.css -o ./public/css/tailwind.css --minify",
     "build": "npm run build:css && npm run copy:vendor",

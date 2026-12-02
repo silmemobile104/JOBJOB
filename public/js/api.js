@@ -59,13 +59,6 @@ export const api = {
     });
   },
 
-  devLogin({ email, name = '' }) {
-    return request('/api/auth/dev-login', {
-      method: 'POST',
-      body: JSON.stringify({ email, name })
-    });
-  },
-
   logout() {
     return request('/api/auth/logout', { method: 'POST' });
   },
@@ -76,13 +69,6 @@ export const api = {
   },
 
   // Projects
-  seedDemoProjects(force = false) {
-    return request('/api/projects/seed-demo', {
-      method: 'POST',
-      body: JSON.stringify({ force })
-    });
-  },
-
   getProjectDetail(projectId) {
     return request(`/api/projects/${encodeURIComponent(projectId)}`);
   },

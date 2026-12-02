@@ -152,52 +152,6 @@
           </div>
         </div>
 
-        <!-- Dev-Only Multi-Email Tester (auto-hidden & blocked by server once GOOGLE_CLIENT_ID is set) -->
-        <div id="dev-login-section" class="mt-5 hidden border-t border-[#E2E8F0] pt-5 dark:border-[#334155]">
-          <div class="mb-3 flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">โหมดทดสอบแยกข้อมูลตามอีเมล (Dev)</span>
-            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">ปิดอัตโนมัติเมื่อใส่ Google Key</span>
-          </div>
-
-          <form id="dev-login-form" class="space-y-2.5">
-            <input
-              id="dev-login-email"
-              type="email"
-              required
-              placeholder="กรอกอีเมลเพื่อทดสอบ เช่น somchai@gmail.com"
-              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
-            />
-            <button
-              id="dev-login-submit-btn"
-              type="submit"
-              class="btn-primary-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm"
-            >
-              <i data-lucide="log-in" class="h-4 w-4"></i>
-              <span>เข้าสู่ระบบด้วยอีเมลนี้</span>
-            </button>
-          </form>
-
-          <div class="mt-3 flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] text-slate-400">ลองด่วน:</span>
-            <button
-              type="button"
-              data-quick-dev-email="somchai@gmail.com"
-              data-quick-dev-name="สมชาย ใจดี"
-              class="rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[#4F46E5] hover:text-[#4F46E5] dark:border-[#334155] dark:bg-slate-800 dark:text-slate-300 dark:hover:border-[#10B981] dark:hover:text-[#10B981]"
-            >
-              somchai@gmail.com
-            </button>
-            <button
-              type="button"
-              data-quick-dev-email="nattaya@gmail.com"
-              data-quick-dev-name="ณัฐยา ศรีสุข"
-              class="rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[#4F46E5] hover:text-[#4F46E5] dark:border-[#334155] dark:bg-slate-800 dark:text-slate-300 dark:hover:border-[#10B981] dark:hover:text-[#10B981]"
-            >
-              nattaya@gmail.com
-            </button>
-          </div>
-        </div>
-
         <div class="mt-6 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-700/70">
           <i data-lucide="shield-check" class="h-3.5 w-3.5 text-emerald-500"></i>
           <span>ปลอดภัยด้วย HttpOnly Session และแยกข้อมูลระดับฐานข้อมูลตามอีเมล</span>
@@ -329,14 +283,6 @@
               </div>
             </div>
             <div class="p-1.5">
-              <button
-                id="menu-seed-demo-btn"
-                type="button"
-                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 sm:py-2"
-              >
-                <i data-lucide="sparkles" class="h-4 w-4 text-[#4F46E5] dark:text-[#10B981]"></i>
-                <span>โหลดข้อมูลตัวอย่าง (เฉพาะบัญชีนี้)</span>
-              </button>
               <button
                 id="menu-logout-btn"
                 type="button"
@@ -607,10 +553,6 @@
         <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button id="empty-reset-btn" type="button" class="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200">
             ล้างตัวกรอง
-          </button>
-          <button id="empty-seed-demo-btn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200">
-            <i data-lucide="sparkles" class="h-4 w-4 text-[#4F46E5] dark:text-[#10B981]"></i>
-            <span>โหลดข้อมูลตัวอย่าง 5 โปรเจกต์</span>
           </button>
           <button id="empty-add-project-btn" type="button" class="btn-primary-accent rounded-xl px-4 py-2 text-sm font-semibold">
             + เพิ่มโปรเจกต์ใหม่

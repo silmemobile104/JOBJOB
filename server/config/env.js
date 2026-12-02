@@ -27,11 +27,6 @@ const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() ||
   crypto.createHash('sha256').update(`jobjob-local-session:${ROOT_DIR}`).digest('hex');
 
-// Dev email-switch login is ONLY available when Google OAuth is not configured yet (never on Vercel unless explicit)
-const ALLOW_DEV_LOGIN =
-  process.env.ALLOW_DEV_LOGIN === 'true' ||
-  (!GOOGLE_CLIENT_ID && !IS_VERCEL && process.env.ALLOW_DEV_LOGIN !== 'false');
-
 const DATA_FILE = IS_VERCEL
   ? path.join(os.tmpdir(), 'jobjob-db.json')
   : path.join(ROOT_DIR, 'data', 'db.json');
@@ -64,7 +59,6 @@ module.exports = {
   SESSION_SECRET,
   SESSION_COOKIE_NAME: 'jobjob_session',
   SESSION_MAX_AGE_MS: 7 * 24 * 60 * 60 * 1000, // 7 days
-  ALLOW_DEV_LOGIN,
   ROOT_DIR,
   DATA_FILE,
   UPLOAD_DIR,

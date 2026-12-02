@@ -92,31 +92,6 @@ async function bootstrapAuth() {
   }
 }
 
-async function handleSeedDemo() {
-  closeUserMenu();
-  const hasExisting = (state.summary?.projects?.length || 0) > 0;
-  if (hasExisting) {
-    const confirmed = await openConfirmDialog({
-      title: 'โหลดชุดข้อมูลตัวอย่างใหม่?',
-      message: `การรีเซ็ตข้อมูลตัวอย่างจะแทนที่โปรเจกต์ทั้งหมดในบัญชี ${state.user?.email || ''} ด้วยโปรเจกต์ตัวอย่าง 5 รายการ`,
-      confirmText: 'โหลดข้อมูลตัวอย่าง'
-    });
-    if (!confirmed) return;
-  }
-
-  try {
-    const res = await api.seedDemoProjects(hasExisting);
-    await syncAllViews();
-    if (res.seeded) {
-      showToast(`โหลดข้อมูลตัวอย่าง ${res.counts.projects} โปรเจกต์สำหรับบัญชีนี้เรียบร้อย`, 'success');
-    } else {
-      showToast('บัญชีนี้มีโปรเจกต์อยู่แล้ว', 'info');
-    }
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
-
 async function handleLogout() {
   closeUserMenu();
   try {
@@ -771,45 +746,7 @@ function bindAuthEvents() {
     refreshIcons();
   });
 
-  // Dev-mode multi-email login form (only active before Google keys are configured)
-  document.getElementById('dev-login-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    const emailInput = document.getElementById('dev-login-email');
-    const submitBtn = document.getElementById('dev-login-submit-btn');
-    const email = emailInput?.value.trim() || '';
-    if (!email) return;
-
-    if (submitBtn) submitBtn.disabled = true;
-    try {
-      const { user } = await api.devLogin({ email });
-      if (emailInput) emailInput.value = '';
-      await enterAuthenticatedWorkspace(user);
-      showToast(`เข้าสู่ระบบด้วย ${user.email} เรียบร้อย`, 'success');
-    } catch (err) {
-      setAuthError(err.message);
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
-  });
-
-  // Quick test account pills in dev mode
-  document.querySelectorAll('[data-quick-dev-email]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      setAuthError('');
-      const email = btn.dataset.quickDevEmail;
-      const name = btn.dataset.quickDevName || '';
-      try {
-        const { user } = await api.devLogin({ email, name });
-        await enterAuthenticatedWorkspace(user);
-        showToast(`เข้าสู่ระบบด้วย ${user.email} เรียบร้อย`, 'success');
-      } catch (err) {
-        setAuthError(err.message);
-      }
-    });
-  });
-
-  // User profile dropdown toggle & actions
+  // User profile dropdown toggle & logout action
   document.getElementById('user-menu-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     toggleUserMenu();
@@ -821,8 +758,6 @@ function bindAuthEvents() {
   });
 
   document.getElementById('menu-logout-btn')?.addEventListener('click', handleLogout);
-  document.getElementById('menu-seed-demo-btn')?.addEventListener('click', handleSeedDemo);
-  document.getElementById('empty-seed-demo-btn')?.addEventListener('click', handleSeedDemo);
 }
 
 document.addEventListener('DOMContentLoaded', () => {

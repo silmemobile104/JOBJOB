@@ -57,22 +57,6 @@ function validateProjectPayload(body, isPartial = false) {
   return { errors, data };
 }
 
-// POST /api/projects/seed-demo — optionally populates 5 Thai demo projects strictly for current email
-router.post('/seed-demo', async (req, res, next) => {
-  try {
-    const ownerEmail = req.user.email;
-    const storage = getStorage();
-    const force = Boolean(req.body?.force);
-    const result = await storage.seed({ force, ownerEmail });
-    res.status(result.seeded ? 201 : 200).json({
-      ...result,
-      ownerEmail
-    });
-  } catch (err) {
-    next(err);
-  }
-});
-
 // GET /api/projects — lists only projects owned by logged-in email
 router.get('/', async (req, res, next) => {
   try {

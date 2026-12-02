@@ -31,7 +31,6 @@ export function showAuthScreen({ errorMessage = '' } = {}) {
   const gisWrap = document.getElementById('google-gis-wrap');
   const setupNotice = document.getElementById('google-setup-notice');
   const callbackCode = document.getElementById('google-callback-hint');
-  const devSection = document.getElementById('dev-login-section');
 
   if (callbackCode && cfg.callbackUrl) {
     callbackCode.textContent = cfg.callbackUrl;
@@ -57,9 +56,6 @@ export function showAuthScreen({ errorMessage = '' } = {}) {
     gisWrap?.classList.add('hidden');
     setupNotice?.classList.remove('hidden');
   }
-
-  // Dev email-switch panel is shown ONLY when server permits it (before Google Client ID is set)
-  devSection?.classList.toggle('hidden', !cfg.devLoginEnabled);
 
   // Check URL query ?authError=
   const params = new URLSearchParams(window.location.search);
@@ -142,8 +138,7 @@ export function renderUserProfileMenu() {
   if (menuNameEl) menuNameEl.textContent = user.name || user.email.split('@')[0];
   if (menuEmailEl) menuEmailEl.textContent = user.email;
   if (menuProviderEl) {
-    menuProviderEl.textContent =
-      user.provider === 'google' ? 'บัญชี Google (ยืนยันแล้ว)' : 'โหมดทดสอบแยกอีเมล';
+    menuProviderEl.textContent = 'บัญชี Google (ยืนยันแล้ว)';
   }
 }
 

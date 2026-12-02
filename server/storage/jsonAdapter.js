@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { generateSeedData } = require('./seedData');
 
 function createId(prefix) {
   return `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
@@ -104,49 +103,6 @@ class JsonAdapter {
     const owner = normalizeEmail(email);
     const found = this.data.users.find((u) => normalizeEmail(u.email) === owner);
     return found ? { ...found } : null;
-  }
-
-  // ---- Scoped Demo Seeding ----
-  async seed({ force = false, ownerEmail } = {}) {
-    const owner = normalizeEmail(ownerEmail);
-    if (!owner) {
-      throw new Error('กรุณาระบุอีเมลสำหรับสร้างข้อมูลตัวอย่าง');
-    }
-
-    const existingProjects = this.data.projects.filter(
-      (p) => normalizeEmail(p.ownerEmail) === owner
-    );
-    if (!force && existingProjects.length > 0) {
-      return {
-        seeded: false,
-        counts: {
-          projects: existingProjects.length,
-          tasks: this.data.tasks.filter((t) => normalizeEmail(t.ownerEmail) === owner).length,
-          expenses: this.data.expenses.filter((e) => normalizeEmail(e.ownerEmail) === owner).length
-        }
-      };
-    }
-
-    if (force) {
-      this.data.projects = this.data.projects.filter((p) => normalizeEmail(p.ownerEmail) !== owner);
-      this.data.tasks = this.data.tasks.filter((t) => normalizeEmail(t.ownerEmail) !== owner);
-      this.data.expenses = this.data.expenses.filter((e) => normalizeEmail(e.ownerEmail) !== owner);
-    }
-
-    const seed = generateSeedData(owner);
-    this.data.projects.push(...seed.projects);
-    this.data.tasks.push(...seed.tasks);
-    this.data.expenses.push(...seed.expenses);
-    this._persist();
-
-    return {
-      seeded: true,
-      counts: {
-        projects: seed.projects.length,
-        tasks: seed.tasks.length,
-        expenses: seed.expenses.length
-      }
-    };
   }
 
   // ---- Projects ----
