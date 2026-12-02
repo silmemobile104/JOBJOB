@@ -28,9 +28,9 @@ function getBudgetStatus(budgetPercent) {
 }
 
 /**
- * Enriches a project record with calculated task progress, budget utilization, and deadline alerts.
+ * Enriches a project record with company metadata, task progress, budget utilization, and deadline alerts.
  */
-function enrichProject(project, tasks = [], expenses = [], now = new Date()) {
+function enrichProject(project, tasks = [], expenses = [], now = new Date(), companyMap = null) {
   const projectTasks = tasks.filter((t) => t.projectId === project.id);
   const projectExpenses = expenses.filter((e) => e.projectId === project.id);
 
@@ -61,8 +61,14 @@ function enrichProject(project, tasks = [], expenses = [], now = new Date()) {
     else deadlineStatus = 'normal';
   }
 
+  const companyId = project.companyId || null;
+  const company = companyId && companyMap ? companyMap.get(companyId) : null;
+
   return {
     ...project,
+    companyId: company ? company.id : companyId,
+    companyName: company ? company.name : null,
+    companyColor: company ? company.color : null,
     metrics: {
       totalTasks,
       doneTasks,
@@ -88,13 +94,44 @@ function enrichProject(project, tasks = [], expenses = [], now = new Date()) {
 }
 
 /**
- * Builds the complete executive dashboard payload: KPIs, counts, category breakdown, recent expenses, and projects.
+ * Builds the complete executive dashboard payload:
+ * Companies, KPIs, status counts, category breakdown, recent expenses, and projects.
  */
-function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = new Date()) {
-  const enrichedProjects = projects.map((p) => enrichProject(p, tasks, expenses, now));
+function buildDashboardSummary(projects = [], tasks = [], expenses = [], companies = [], now = new Date()) {
+  const companyMap = new Map(companies.map((c) => [c.id, c]));
+  const enrichedProjects = projects.map((p) => enrichProject(p, tasks, expenses, now, companyMap));
   const projectMap = new Map(enrichedProjects.map((p) => [p.id, p]));
 
-  // Ongoing projects = active + blocked (projects currently underway and consuming active budget)
+  // Enrich each company with rollup metrics across its projects
+  const enrichedCompanies = companies.map((company) => {
+    const companyProjects = enrichedProjects.filter((p) => p.companyId === company.id);
+    const activeCompanyProjects = companyProjects.filter(
+      (p) => p.status === 'active' || p.status === 'blocked'
+    );
+    const blockedTasksCount = companyProjects.reduce((sum, p) => sum + p.metrics.blockedTasks, 0);
+    const totalBudget = activeCompanyProjects.reduce((sum, p) => sum + (Number(p.budget) || 0), 0);
+    const totalSpent = activeCompanyProjects.reduce((sum, p) => sum + p.metrics.totalSpent, 0);
+    const rawPct = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : totalSpent > 0 ? 100 : 0;
+
+    return {
+      ...company,
+      metrics: {
+        projectCount: companyProjects.length,
+        activeProjectsCount: activeCompanyProjects.length,
+        blockedTasksCount,
+        totalBudget,
+        totalSpent,
+        budgetPercent: Math.round(rawPct * 10) / 10,
+        budgetStatus: getBudgetStatus(rawPct)
+      }
+    };
+  });
+
+  const unassignedProjectsCount = enrichedProjects.filter(
+    (p) => !p.companyId || !companyMap.has(p.companyId)
+  ).length;
+
+  // Ongoing projects = active + blocked
   const ongoingProjects = enrichedProjects.filter(
     (p) => p.status === 'active' || p.status === 'blocked'
   );
@@ -104,10 +141,8 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
     (p) => p.status === 'blocked' || p.metrics.blockedTasks > 0
   );
 
-  // Blocked tasks across all projects
   const totalBlockedTasks = tasks.filter((t) => t.status === 'blocked').length;
 
-  // Budget KPIs for active/ongoing projects
   const totalActiveBudget = ongoingProjects.reduce((sum, p) => sum + (Number(p.budget) || 0), 0);
   const totalActiveSpent = ongoingProjects.reduce((sum, p) => sum + p.metrics.totalSpent, 0);
   const totalActiveRemaining = totalActiveBudget - totalActiveSpent;
@@ -119,7 +154,6 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
         : 0;
   const activeUtilizationPercent = Math.round(activeUtilizationRaw * 10) / 10;
 
-  // Portfolio-wide totals (all projects including completed & on_hold)
   const totalPortfolioBudget = enrichedProjects.reduce((sum, p) => sum + (Number(p.budget) || 0), 0);
   const totalPortfolioSpent = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
@@ -146,24 +180,7 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
     }))
     .sort((a, b) => b.amount - a.amount);
 
-  // Latest 5 expenses across all projects
-  const recentExpenses = [...expenses]
-    .sort((a, b) => {
-      const dateDiff = new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime();
-      if (dateDiff !== 0) return dateDiff;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    })
-    .slice(0, 5)
-    .map((e) => {
-      const proj = projectMap.get(e.projectId);
-      return {
-        ...e,
-        projectName: proj ? proj.name : 'ไม่ระบุโปรเจกต์',
-        projectStatus: proj ? proj.status : 'active'
-      };
-    });
-
-  // Expense titles indexed by projectId + full tasks & expenses grouped by projectId for 0ms Drawer opening
+  // Tasks & Expenses grouped by projectId for 0ms Drawer opening & instant client-side company scoping
   const expenseSearchIndex = {};
   const tasksByProject = {};
   const expensesByProject = {};
@@ -180,7 +197,19 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
-  for (const exp of sortedAllExpenses) {
+  const enrichedAllExpenses = sortedAllExpenses.map((e) => {
+    const proj = projectMap.get(e.projectId);
+    return {
+      ...e,
+      projectName: proj ? proj.name : 'ไม่ระบุโปรเจกต์',
+      projectStatus: proj ? proj.status : 'active',
+      companyId: proj ? proj.companyId : null,
+      companyName: proj ? proj.companyName : null,
+      companyColor: proj ? proj.companyColor : null
+    };
+  });
+
+  for (const exp of enrichedAllExpenses) {
     if (!expenseSearchIndex[exp.projectId]) expenseSearchIndex[exp.projectId] = [];
     expenseSearchIndex[exp.projectId].push({
       id: exp.id,
@@ -193,7 +222,11 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
     expensesByProject[exp.projectId].push(exp);
   }
 
+  const recentExpenses = enrichedAllExpenses.slice(0, 5);
+
   return {
+    companies: enrichedCompanies,
+    unassignedProjectsCount,
     kpis: {
       activeProjectsCount: ongoingProjects.length,
       completedProjectsCount: completedProjects.length,

@@ -43,12 +43,32 @@ export function renderDrawer() {
   const { project, tasks, expenses } = detail;
   const m = project.metrics;
 
-  // Header metadata
+  // Header metadata & Company › Project breadcrumb
+  const companyBreadcrumb = document.getElementById('drawer-company-breadcrumb');
   const catEl = document.getElementById('drawer-project-category');
   const deadlineEl = document.getElementById('drawer-project-deadline');
   const nameEl = document.getElementById('drawer-project-name');
   const descEl = document.getElementById('drawer-project-desc');
   const statusSelect = document.getElementById('drawer-status-select');
+
+  if (companyBreadcrumb) {
+    if (project.companyName && project.companyId) {
+      const safeColor = /^#[0-9A-Fa-f]{6}$/.test(project.companyColor || '')
+        ? project.companyColor
+        : '#4F46E5';
+      companyBreadcrumb.dataset.companyId = project.companyId;
+      companyBreadcrumb.innerHTML = `
+        <span class="h-2 w-2 shrink-0 rounded-full" style="background-color: ${safeColor}"></span>
+        <span class="truncate">${escapeHtml(project.companyName)}</span>
+      `;
+    } else {
+      companyBreadcrumb.dataset.companyId = 'unassigned';
+      companyBreadcrumb.innerHTML = `
+        <i data-lucide="building-2" class="h-3 w-3 shrink-0 opacity-60"></i>
+        <span class="truncate text-slate-500 dark:text-slate-400">ไม่ระบุบริษัท</span>
+      `;
+    }
+  }
 
   if (catEl) catEl.textContent = project.category || 'ทั่วไป';
   if (nameEl) nameEl.textContent = project.name;

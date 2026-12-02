@@ -10,6 +10,12 @@ const projectSchema = new mongoose.Schema(
       trim: true,
       index: true
     },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Company',
+      default: null,
+      index: true
+    },
     name: {
       type: String,
       required: [true, 'กรุณาระบุชื่อโปรเจกต์'],
@@ -50,6 +56,7 @@ const projectSchema = new mongoose.Schema(
       versionKey: false,
       transform: (_, ret) => {
         ret.id = ret._id.toString();
+        ret.companyId = ret.companyId ? ret.companyId.toString() : null;
         delete ret._id;
         return ret;
       }
@@ -58,5 +65,6 @@ const projectSchema = new mongoose.Schema(
 );
 
 projectSchema.index({ ownerEmail: 1, updatedAt: -1 });
+projectSchema.index({ ownerEmail: 1, companyId: 1, updatedAt: -1 });
 
 module.exports = mongoose.models.Project || mongoose.model('Project', projectSchema);

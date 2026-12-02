@@ -68,6 +68,31 @@ export const api = {
     return request('/api/dashboard/summary');
   },
 
+  // Companies
+  listCompanies() {
+    return request('/api/companies');
+  },
+
+  createCompany(data) {
+    return request('/api/companies', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  updateCompany(companyId, data) {
+    return request(`/api/companies/${encodeURIComponent(companyId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    });
+  },
+
+  deleteCompany(companyId) {
+    return request(`/api/companies/${encodeURIComponent(companyId)}`, {
+      method: 'DELETE'
+    });
+  },
+
   // Projects
   getProjectDetail(projectId) {
     return request(`/api/projects/${encodeURIComponent(projectId)}`);

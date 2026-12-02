@@ -1,7 +1,8 @@
 /**
  * Low-Friction Modals Controller:
  * - Quick Expense Modal (< 5 seconds entry + edit)
- * - Create / Edit Project Modal
+ * - Create / Edit Project Modal (with Company selector)
+ * - Create / Edit Company Modal (with color swatches)
  * - Edit Task Modal
  * - Receipt Lightbox Preview Modal
  * - Promise-based Thai Confirmation Dialog
@@ -9,7 +10,17 @@
 import { state } from './state.js';
 import { escapeHtml, getTodayInputDate, toInputDateValue, refreshIcons } from './format.js';
 
+const MODAL_IDS = [
+  'confirm-modal',
+  'company-modal',
+  'expense-modal',
+  'project-modal',
+  'task-modal',
+  'receipt-modal'
+];
+
 let confirmResolver = null;
+let companySavedCallback = null;
 
 export function openModal(modalId) {
   const el = document.getElementById(modalId);
@@ -24,25 +35,127 @@ export function closeModal(modalId) {
   if (!el) return;
   el.classList.add('hidden');
   el.classList.remove('flex');
+  if (modalId === 'company-modal') {
+    companySavedCallback = null;
+  }
 }
 
 export function closeAllModals() {
-  ['expense-modal', 'project-modal', 'task-modal', 'confirm-modal', 'receipt-modal'].forEach(
-    closeModal
-  );
+  MODAL_IDS.forEach(closeModal);
   if (confirmResolver) {
     confirmResolver(false);
     confirmResolver = null;
   }
 }
 
-export function isAnyModalOpen() {
-  return ['expense-modal', 'project-modal', 'task-modal', 'confirm-modal', 'receipt-modal'].some(
-    (id) => {
-      const el = document.getElementById(id);
-      return el && !el.classList.contains('hidden');
+/**
+ * Closes only the topmost visible modal (so Escape inside inline Company modal preserves Project modal).
+ */
+export function closeTopModal() {
+  for (const id of MODAL_IDS) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('hidden')) {
+      if (id === 'confirm-modal' && confirmResolver) {
+        closeModal(id);
+        confirmResolver(false);
+        confirmResolver = null;
+      } else {
+        closeModal(id);
+      }
+      return true;
     }
-  );
+  }
+  return false;
+}
+
+export function isAnyModalOpen() {
+  return MODAL_IDS.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+}
+
+/**
+ * Populates the #project-company dropdown from state.summary.companies.
+ */
+export function populateProjectCompanySelect(selectedCompanyId = '') {
+  const select = document.getElementById('project-company');
+  if (!select) return;
+  const companies = state.summary?.companies || [];
+  const options = [
+    `<option value="">— ไม่ระบุบริษัท —</option>`,
+    ...companies.map(
+      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
+    )
+  ];
+  select.innerHTML = options.join('');
+  select.value = selectedCompanyId || '';
+}
+
+/**
+ * Updates active ring styling on the 6 color swatch buttons in #company-modal.
+ */
+export function setSelectedCompanyColor(hexColor = '#4F46E5') {
+  const normalized = /^#[0-9A-Fa-f]{6}$/.test(hexColor) ? hexColor.toUpperCase() : '#4F46E5';
+  const hiddenInput = document.getElementById('company-color');
+  if (hiddenInput) hiddenInput.value = normalized;
+
+  document.querySelectorAll('#company-color-swatches .company-color-btn').forEach((btn) => {
+    const btnColor = (btn.dataset.companyColor || '').toUpperCase();
+    const isSelected = btnColor === normalized;
+    btn.classList.toggle('ring-2', isSelected);
+    btn.classList.toggle('ring-offset-2', isSelected);
+    btn.classList.toggle('scale-110', isSelected);
+    btn.classList.toggle('ring-slate-900', isSelected);
+    btn.classList.toggle('dark:ring-white', isSelected);
+    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+  });
+}
+
+/**
+ * Opens Company Create or Edit Modal.
+ * Optional onSaved(company) callback fires when created/updated (used by inline Project modal).
+ */
+export function openCompanyModal(company = null, { onSaved = null } = {}) {
+  const heading = document.getElementById('company-modal-title');
+  const submitBtn = document.getElementById('company-submit-btn');
+  const idInput = document.getElementById('company-id');
+  const nameInput = document.getElementById('company-name');
+  const noteInput = document.getElementById('company-note');
+
+  companySavedCallback = typeof onSaved === 'function' ? onSaved : null;
+
+  if (company) {
+    if (heading) heading.textContent = 'แก้ไขข้อมูลบริษัท';
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i><span>บันทึกการแก้ไข</span>';
+    }
+    if (idInput) idInput.value = company.id;
+    if (nameInput) nameInput.value = company.name || '';
+    if (noteInput) noteInput.value = company.note || '';
+    setSelectedCompanyColor(company.color || '#4F46E5');
+  } else {
+    if (heading) heading.textContent = 'เพิ่มบริษัทใหม่';
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i><span>สร้างบริษัท</span>';
+    }
+    if (idInput) idInput.value = '';
+    if (nameInput) nameInput.value = '';
+    if (noteInput) noteInput.value = '';
+    setSelectedCompanyColor('#4F46E5');
+  }
+
+  openModal('company-modal');
+  requestAnimationFrame(() => nameInput?.focus());
+}
+
+/**
+ * Consumes and returns the pending onSaved callback after saving a company.
+ */
+export function consumeCompanySavedCallback() {
+  const cb = companySavedCallback;
+  companySavedCallback = null;
+  return cb;
 }
 
 /**
@@ -67,14 +180,28 @@ export function openExpenseModal({ preselectProjectId = null, expense = null } =
 
   if (!projectSelect) return;
 
-  // Populate projects dropdown (active projects first for faster selection)
+  // Populate projects dropdown (projects in active company filter first, then active status first)
+  const activeCompId =
+    state.companyFilter !== 'all' && state.companyFilter !== 'unassigned'
+      ? state.companyFilter
+      : null;
+
   const orderedProjects = [...projects].sort((a, b) => {
-    const score = (p) => (p.status === 'active' ? 0 : p.status === 'blocked' ? 1 : p.status === 'on_hold' ? 2 : 3);
+    if (activeCompId) {
+      const aMatch = a.companyId === activeCompId ? 0 : 1;
+      const bMatch = b.companyId === activeCompId ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+    }
+    const score = (p) =>
+      p.status === 'active' ? 0 : p.status === 'blocked' ? 1 : p.status === 'on_hold' ? 2 : 3;
     return score(a) - score(b);
   });
 
   projectSelect.innerHTML = orderedProjects
-    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
+    .map((p) => {
+      const label = p.companyName ? `[${p.companyName}] ${p.name}` : p.name;
+      return `<option value="${escapeHtml(p.id)}">${escapeHtml(label)}</option>`;
+    })
     .join('');
 
   if (receiptFileInput) receiptFileInput.value = '';
@@ -130,7 +257,7 @@ export function openExpenseModal({ preselectProjectId = null, expense = null } =
 /**
  * Opens Project Create or Edit Modal.
  */
-export function openProjectModal(project = null) {
+export function openProjectModal(project = null, { preselectCompanyId = null } = {}) {
   const heading = document.getElementById('project-modal-title');
   const submitBtn = document.getElementById('project-submit-btn');
   const idInput = document.getElementById('project-id');
@@ -145,6 +272,7 @@ export function openProjectModal(project = null) {
     if (heading) heading.textContent = 'แก้ไขข้อมูลโปรเจกต์';
     if (submitBtn) submitBtn.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i><span>บันทึกการแก้ไข</span>';
     idInput.value = project.id;
+    populateProjectCompanySelect(project.companyId || '');
     nameInput.value = project.name || '';
     catInput.value = project.category || '';
     budgetInput.value = project.budget ?? '';
@@ -155,6 +283,13 @@ export function openProjectModal(project = null) {
     if (heading) heading.textContent = 'เพิ่มโปรเจกต์ใหม่';
     if (submitBtn) submitBtn.innerHTML = '<i data-lucide="check" class="h-4 w-4"></i><span>สร้างโปรเจกต์</span>';
     idInput.value = '';
+    const defaultCompanyId =
+      preselectCompanyId !== null
+        ? preselectCompanyId
+        : state.companyFilter !== 'all' && state.companyFilter !== 'unassigned'
+          ? state.companyFilter
+          : '';
+    populateProjectCompanySelect(defaultCompanyId);
     nameInput.value = '';
     catInput.value = '';
     budgetInput.value = '';
@@ -246,12 +381,21 @@ export function initModalListeners() {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
 
-  ['expense-modal', 'project-modal', 'task-modal', 'receipt-modal'].forEach((id) => {
-    const modal = document.getElementById(id);
-    if (!modal) return;
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) closeModal(id);
-    });
+  ['company-modal', 'expense-modal', 'project-modal', 'task-modal', 'receipt-modal'].forEach(
+    (id) => {
+      const modal = document.getElementById(id);
+      if (!modal) return;
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal(id);
+      });
+    }
+  );
+
+  // Company color swatch picker
+  document.getElementById('company-color-swatches')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-company-color]');
+    if (!btn) return;
+    setSelectedCompanyColor(btn.dataset.companyColor);
   });
 
   // Confirm dialog controls

@@ -85,13 +85,14 @@ router.get('/api/auth/bootstrap', async (req, res, next) => {
 
     const storage = await initStorage();
     const ownerEmail = req.user.email;
-    const [projects, tasks, expenses] = await Promise.all([
+    const [companies, projects, tasks, expenses] = await Promise.all([
+      storage.listCompanies(ownerEmail),
       storage.listProjects(ownerEmail),
       storage.listTasks(ownerEmail),
       storage.listExpenses(ownerEmail)
     ]);
 
-    const summary = buildDashboardSummary(projects, tasks, expenses);
+    const summary = buildDashboardSummary(projects, tasks, expenses, companies);
     return res.json({
       authenticated: true,
       user: req.user,

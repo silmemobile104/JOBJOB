@@ -2,7 +2,13 @@
  * JOBJOB Main Frontend Controller
  */
 import { api, setUnauthorizedHandler } from './api.js';
-import { state, setViewMode, resetWorkspaceState } from './state.js';
+import {
+  state,
+  setViewMode,
+  resetWorkspaceState,
+  getActiveCompany,
+  normalizeCompanyFilter
+} from './state.js';
 import { toggleTheme, onThemeChange } from './theme.js';
 import {
   closeUserMenu,
@@ -18,13 +24,17 @@ import { openDrawerShell, closeDrawerShell, renderDrawer, syncDrawerTabs } from 
 import {
   closeAllModals,
   closeModal,
+  closeTopModal,
+  consumeCompanySavedCallback,
   initModalListeners,
   isAnyModalOpen,
+  openCompanyModal,
   openConfirmDialog,
   openExpenseModal,
   openProjectModal,
   openReceiptPreview,
-  openTaskEditModal
+  openTaskEditModal,
+  populateProjectCompanySelect
 } from './modals.js';
 import { destroyExpenseChart, refreshChartTheme } from './charts.js';
 import { showToast } from './toast.js';
@@ -205,6 +215,7 @@ function setSearchQuery(value) {
 }
 
 function resetFilters() {
+  state.companyFilter = 'all';
   state.statusFilter = 'all';
   setSearchQuery('');
 }
@@ -273,6 +284,69 @@ function bindNavigationEvents() {
 }
 
 function bindDashboardEvents() {
+  // Company switcher pills (instant <1ms client-side KPI/Chart/Projects scoping)
+  document.getElementById('company-pills')?.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-company-id]');
+    if (!pill) return;
+    state.companyFilter = pill.dataset.companyId || 'all';
+    renderDashboard();
+  });
+
+  // Add company from top Company bar
+  document.getElementById('add-company-btn')?.addEventListener('click', () => {
+    openCompanyModal(null);
+  });
+
+  // Active company context banner actions
+  document.getElementById('add-project-in-company-btn')?.addEventListener('click', () => {
+    const active = getActiveCompany();
+    openProjectModal(null, { preselectCompanyId: active ? active.id : '' });
+  });
+
+  document.getElementById('edit-active-company-btn')?.addEventListener('click', () => {
+    const active = getActiveCompany();
+    if (active) openCompanyModal(active);
+  });
+
+  document.getElementById('delete-active-company-btn')?.addEventListener('click', async () => {
+    const active = getActiveCompany();
+    if (!active) return;
+    const projectCount = active.metrics?.projectCount || 0;
+    const extraNote =
+      projectCount > 0
+        ? ` โปรเจกต์ทั้งหมด ${projectCount} โปรเจกต์ในบริษัทนี้จะไม่ถูกลบ แต่จะถูกย้ายไปที่ "ไม่ระบุบริษัท"`
+        : '';
+    const confirmed = await openConfirmDialog({
+      title: 'ลบบริษัทนี้ใช่หรือไม่?',
+      message: `ต้องการลบบริษัท "${active.name}" ออกจากรายการใช่หรือไม่?${extraNote}`,
+      confirmText: 'ลบบริษัท'
+    });
+    if (!confirmed) return;
+
+    try {
+      await api.deleteCompany(active.id);
+      state.companyFilter = 'all';
+      await syncAllViews();
+      showToast(
+        projectCount > 0
+          ? 'ลบบริษัทแล้ว และย้ายโปรเจกต์เดิมไปที่ "ไม่ระบุบริษัท" อย่างปลอดภัย'
+          : 'ลบบริษัทเรียบร้อยแล้ว',
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // Inline "+ สร้างบริษัทใหม่" inside Project Modal
+  document.getElementById('inline-add-company-btn')?.addEventListener('click', () => {
+    openCompanyModal(null, {
+      onSaved: (createdCompany) => {
+        populateProjectCompanySelect(createdCompany?.id || '');
+      }
+    });
+  });
+
   // Clicking KPI 2 or Mobile Dock "ติดปัญหา" filters projects with blocked items
   const toggleBlockedFilter = () => {
     state.statusFilter = state.statusFilter === 'blocked' ? 'all' : 'blocked';
@@ -342,6 +416,22 @@ function bindDrawerEvents() {
   document.getElementById('drawer-close-btn')?.addEventListener('click', closeProjectDrawer);
   document.getElementById('drawer-back-btn')?.addEventListener('click', closeProjectDrawer);
   document.getElementById('drawer-backdrop')?.addEventListener('click', closeProjectDrawer);
+
+  // Clicking Company breadcrumb inside Drawer jumps dashboard to that Company
+  document.getElementById('drawer-company-breadcrumb')?.addEventListener('click', (e) => {
+    const targetCompanyId = e.currentTarget?.dataset?.companyId || 'all';
+    closeProjectDrawer();
+    if (targetCompanyId === 'unassigned') {
+      const hasCompanies = (state.summary?.companies?.length || 0) > 0;
+      const hasUnassigned = (state.summary?.unassignedProjectsCount || 0) > 0;
+      state.companyFilter = hasCompanies && hasUnassigned ? 'unassigned' : 'all';
+    } else {
+      state.companyFilter = targetCompanyId;
+    }
+    normalizeCompanyFilter();
+    renderDashboard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 
   // Drawer tabs
   document.getElementById('drawer-tab-tasks')?.addEventListener('click', () => {
@@ -645,7 +735,9 @@ function bindFormSubmissions() {
   document.getElementById('project-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = document.getElementById('project-id').value.trim();
+    const selectedCompanyId = document.getElementById('project-company')?.value?.trim() || null;
     const payload = {
+      companyId: selectedCompanyId,
       name: document.getElementById('project-name').value.trim(),
       category: document.getElementById('project-category').value.trim() || 'ทั่วไป',
       budget: Number(document.getElementById('project-budget').value),
@@ -663,10 +755,64 @@ function bindFormSubmissions() {
         showToast('อัปเดตข้อมูลโปรเจกต์เรียบร้อย', 'success');
       } else {
         await api.createProject(payload);
+        // If user created a project for a specific company while viewing another company, switch focus so it's immediately visible
+        if (state.companyFilter !== 'all') {
+          const targetFilter = selectedCompanyId || 'unassigned';
+          if (state.companyFilter !== targetFilter) {
+            state.companyFilter = targetFilter;
+          }
+        }
         showToast('สร้างโปรเจกต์ใหม่เรียบร้อยแล้ว', 'success');
       }
       closeModal('project-modal');
       await syncAllViews();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  // 2B. Company Form (Create / Edit)
+  document.getElementById('company-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('company-id').value.trim();
+    const payload = {
+      name: document.getElementById('company-name').value.trim(),
+      color: document.getElementById('company-color').value || '#4F46E5',
+      note: document.getElementById('company-note').value.trim()
+    };
+
+    if (!payload.name) {
+      showToast('กรุณาระบุชื่อบริษัท', 'warning');
+      return;
+    }
+
+    const submitBtn = document.getElementById('company-submit-btn');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      let savedCompany;
+      if (id) {
+        const res = await api.updateCompany(id, payload);
+        savedCompany = res?.company || res;
+        showToast('อัปเดตข้อมูลบริษัทเรียบร้อย', 'success');
+      } else {
+        const res = await api.createCompany(payload);
+        savedCompany = res?.company || res;
+        showToast('สร้างบริษัทใหม่เรียบร้อยแล้ว', 'success');
+      }
+
+      const onSaved = consumeCompanySavedCallback();
+      closeModal('company-modal');
+      await syncAllViews();
+
+      if (typeof onSaved === 'function') {
+        onSaved(savedCompany);
+      } else if (!id && savedCompany?.id) {
+        state.companyFilter = savedCompany.id;
+        renderDashboard();
+      }
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -711,7 +857,7 @@ function bindKeyboardShortcuts() {
 
     if (e.key === 'Escape') {
       if (isAnyModalOpen()) {
-        closeAllModals();
+        closeTopModal();
       } else if (state.activeProjectId) {
         closeProjectDrawer();
       }

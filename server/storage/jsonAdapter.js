@@ -11,13 +11,14 @@ function normalizeEmail(email) {
 }
 
 /**
- * Local JSON file storage adapter (data/db.json) with strict per-email isolation (ownerEmail).
+ * Local JSON file storage adapter (data/db.json) with strict per-email isolation
+ * and Company > Project > Task/Expense hierarchy.
  */
 class JsonAdapter {
   constructor(filePath) {
     this.filePath = filePath;
     this.mode = 'json';
-    this.data = { users: [], projects: [], tasks: [], expenses: [] };
+    this.data = { users: [], companies: [], projects: [], tasks: [], expenses: [] };
   }
 
   async init() {
@@ -27,7 +28,7 @@ class JsonAdapter {
     }
 
     if (!fs.existsSync(this.filePath)) {
-      this.data = { users: [], projects: [], tasks: [], expenses: [] };
+      this.data = { users: [], companies: [], projects: [], tasks: [], expenses: [] };
       this._persist();
       return;
     }
@@ -37,12 +38,13 @@ class JsonAdapter {
       const parsed = JSON.parse(raw);
       this.data = {
         users: Array.isArray(parsed?.users) ? parsed.users : [],
+        companies: Array.isArray(parsed?.companies) ? parsed.companies : [],
         projects: Array.isArray(parsed?.projects) ? parsed.projects : [],
         tasks: Array.isArray(parsed?.tasks) ? parsed.tasks : [],
         expenses: Array.isArray(parsed?.expenses) ? parsed.expenses : []
       };
     } catch {
-      this.data = { users: [], projects: [], tasks: [], expenses: [] };
+      this.data = { users: [], companies: [], projects: [], tasks: [], expenses: [] };
       this._persist();
     }
   }
@@ -105,13 +107,88 @@ class JsonAdapter {
     return found ? { ...found } : null;
   }
 
+  // ---- Companies ----
+  async listCompanies(ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!owner) return [];
+    return this.data.companies
+      .filter((c) => normalizeEmail(c.ownerEmail) === owner)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'th'))
+      .map((c) => ({ ...c }));
+  }
+
+  async getCompanyById(id, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!owner) return null;
+    const found = this.data.companies.find(
+      (c) => c.id === id && normalizeEmail(c.ownerEmail) === owner
+    );
+    return found ? { ...found } : null;
+  }
+
+  async createCompany(payload, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    const now = new Date().toISOString();
+    const company = {
+      id: createId('comp'),
+      ownerEmail: owner,
+      name: payload.name,
+      color: payload.color || '#4F46E5',
+      note: payload.note || '',
+      createdAt: now,
+      updatedAt: now
+    };
+    this.data.companies.push(company);
+    this._persist();
+    return { ...company };
+  }
+
+  async updateCompany(id, updates, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    const index = this.data.companies.findIndex(
+      (c) => c.id === id && normalizeEmail(c.ownerEmail) === owner
+    );
+    if (index === -1) return null;
+    const current = this.data.companies[index];
+    const clean = { ...updates };
+    delete clean.ownerEmail;
+    delete clean.id;
+    const updated = {
+      ...current,
+      ...clean,
+      id: current.id,
+      ownerEmail: current.ownerEmail,
+      updatedAt: new Date().toISOString()
+    };
+    this.data.companies[index] = updated;
+    this._persist();
+    return { ...updated };
+  }
+
+  async deleteCompany(id, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    const index = this.data.companies.findIndex(
+      (c) => c.id === id && normalizeEmail(c.ownerEmail) === owner
+    );
+    if (index === -1) return null;
+    const [removed] = this.data.companies.splice(index, 1);
+    // Safely detach projects referencing deleted company
+    for (const proj of this.data.projects) {
+      if (proj.companyId === id && normalizeEmail(proj.ownerEmail) === owner) {
+        proj.companyId = null;
+      }
+    }
+    this._persist();
+    return removed;
+  }
+
   // ---- Projects ----
   async listProjects(ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
     return this.data.projects
       .filter((p) => normalizeEmail(p.ownerEmail) === owner)
-      .map((p) => ({ ...p }));
+      .map((p) => ({ companyId: null, ...p }));
   }
 
   async getProjectById(id, ownerEmail) {
@@ -120,15 +197,29 @@ class JsonAdapter {
     const found = this.data.projects.find(
       (p) => p.id === id && normalizeEmail(p.ownerEmail) === owner
     );
-    return found ? { ...found } : null;
+    return found ? { companyId: null, ...found } : null;
   }
 
   async createProject(payload, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
+    let companyId = null;
+    if (payload.companyId) {
+      const owned = this.data.companies.some(
+        (c) => c.id === payload.companyId && normalizeEmail(c.ownerEmail) === owner
+      );
+      if (!owned) {
+        const err = new Error('ไม่พบบริษัทที่เลือก หรือคุณไม่มีสิทธิ์เข้าถึง');
+        err.status = 404;
+        throw err;
+      }
+      companyId = payload.companyId;
+    }
+
     const now = new Date().toISOString();
     const project = {
       id: createId('proj'),
       ownerEmail: owner,
+      companyId,
       name: payload.name,
       description: payload.description || '',
       category: payload.category || 'ทั่วไป',
@@ -154,7 +245,24 @@ class JsonAdapter {
     const clean = { ...updates };
     delete clean.ownerEmail;
     delete clean.id;
+
+    if (clean.companyId !== undefined) {
+      if (clean.companyId === null || clean.companyId === '') {
+        clean.companyId = null;
+      } else {
+        const owned = this.data.companies.some(
+          (c) => c.id === clean.companyId && normalizeEmail(c.ownerEmail) === owner
+        );
+        if (!owned) {
+          const err = new Error('ไม่พบบริษัทที่เลือก หรือคุณไม่มีสิทธิ์เข้าถึง');
+          err.status = 404;
+          throw err;
+        }
+      }
+    }
+
     const updated = {
+      companyId: null,
       ...current,
       ...clean,
       id: current.id,

@@ -6,6 +6,7 @@ const { initStorage, getStorage } = require('./storage');
 const { attachSessionUser, requireAuth } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const dashboardRoutes = require('./routes/dashboard');
+const companyRoutes = require('./routes/companies');
 const projectRoutes = require('./routes/projects');
 const taskRoutes = require('./routes/tasks');
 const expenseRoutes = require('./routes/expenses');
@@ -52,6 +53,7 @@ function createApp() {
 
   // Protected Multi-Tenant REST API routes (strictly scoped by req.user.email)
   app.use('/api/dashboard', requireAuth, dashboardRoutes);
+  app.use('/api/companies', requireAuth, companyRoutes);
   app.use('/api/projects', requireAuth, projectRoutes);
   app.use('/api/tasks', requireAuth, taskRoutes);
   app.use('/api/expenses', requireAuth, expenseRoutes);

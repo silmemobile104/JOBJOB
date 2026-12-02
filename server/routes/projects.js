@@ -15,6 +15,11 @@ function validateProjectPayload(body, isPartial = false) {
     else data.name = name;
   }
 
+  if (body.companyId !== undefined) {
+    const cid = body.companyId === null ? '' : String(body.companyId).trim();
+    data.companyId = cid || null;
+  }
+
   if (body.description !== undefined) {
     data.description = String(body.description || '').trim();
   }
@@ -62,13 +67,23 @@ router.get('/', async (req, res, next) => {
   try {
     const ownerEmail = req.user.email;
     const storage = getStorage();
-    const [projects, tasks, expenses] = await Promise.all([
+    const [companies, projects, tasks, expenses] = await Promise.all([
+      storage.listCompanies(ownerEmail),
       storage.listProjects(ownerEmail),
       storage.listTasks(ownerEmail),
       storage.listExpenses(ownerEmail)
     ]);
 
-    let result = projects.map((p) => enrichProject(p, tasks, expenses));
+    const companyMap = new Map(companies.map((c) => [c.id, c]));
+    let result = projects.map((p) => enrichProject(p, tasks, expenses, new Date(), companyMap));
+
+    if (req.query.companyId && req.query.companyId !== 'all') {
+      if (req.query.companyId === 'unassigned') {
+        result = result.filter((p) => !p.companyId);
+      } else {
+        result = result.filter((p) => p.companyId === req.query.companyId);
+      }
+    }
 
     if (req.query.status && req.query.status !== 'all') {
       const filterStatus = req.query.status;
@@ -84,6 +99,7 @@ router.get('/', async (req, res, next) => {
       result = result.filter((p) => {
         const matchProject =
           p.name.toLowerCase().includes(q) ||
+          (p.companyName || '').toLowerCase().includes(q) ||
           (p.description || '').toLowerCase().includes(q) ||
           (p.category || '').toLowerCase().includes(q);
         if (matchProject) return true;
@@ -106,23 +122,24 @@ router.get('/:id', async (req, res, next) => {
   try {
     const ownerEmail = req.user.email;
     const storage = getStorage();
-    const project = await storage.getProjectById(req.params.id, ownerEmail);
+    const [project, tasks, expenses, companies] = await Promise.all([
+      storage.getProjectById(req.params.id, ownerEmail),
+      storage.listTasks(ownerEmail, req.params.id),
+      storage.listExpenses(ownerEmail, req.params.id),
+      storage.listCompanies(ownerEmail)
+    ]);
     if (!project) {
       return res.status(404).json({ error: 'ไม่พบโปรเจกต์ที่ต้องการ หรือคุณไม่มีสิทธิ์เข้าถึง' });
     }
 
-    const [tasks, expenses] = await Promise.all([
-      storage.listTasks(ownerEmail, project.id),
-      storage.listExpenses(ownerEmail, project.id)
-    ]);
-
+    const companyMap = new Map(companies.map((c) => [c.id, c]));
     const sortedExpenses = [...expenses].sort(
       (a, b) =>
         new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime()
     );
 
     res.json({
-      project: enrichProject(project, tasks, expenses),
+      project: enrichProject(project, tasks, expenses, new Date(), companyMap),
       tasks,
       expenses: sortedExpenses
     });
@@ -142,8 +159,11 @@ router.post('/', async (req, res, next) => {
     const ownerEmail = req.user.email;
     const storage = getStorage();
     const created = await storage.createProject(data, ownerEmail);
+    const company = created.companyId ? await storage.getCompanyById(created.companyId, ownerEmail) : null;
+    const companyMap = company ? new Map([[company.id, company]]) : null;
+
     res.status(201).json({
-      project: enrichProject(created, [], [])
+      project: enrichProject(created, [], [], new Date(), companyMap)
     });
   } catch (err) {
     next(err);
@@ -165,13 +185,15 @@ async function handleUpdateProject(req, res, next) {
       return res.status(404).json({ error: 'ไม่พบโปรเจกต์ที่ต้องการแก้ไข' });
     }
 
-    const [tasks, expenses] = await Promise.all([
+    const [tasks, expenses, company] = await Promise.all([
       storage.listTasks(ownerEmail, updated.id),
-      storage.listExpenses(ownerEmail, updated.id)
+      storage.listExpenses(ownerEmail, updated.id),
+      updated.companyId ? storage.getCompanyById(updated.companyId, ownerEmail) : Promise.resolve(null)
     ]);
+    const companyMap = company ? new Map([[company.id, company]]) : null;
 
     res.json({
-      project: enrichProject(updated, tasks, expenses)
+      project: enrichProject(updated, tasks, expenses, new Date(), companyMap)
     });
   } catch (err) {
     next(err);

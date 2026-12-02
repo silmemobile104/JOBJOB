@@ -1,6 +1,7 @@
 const dns = require('dns');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Company = require('../models/Company');
 const Project = require('../models/Project');
 const Task = require('../models/Task');
 const Expense = require('../models/Expense');
@@ -19,6 +20,9 @@ function normalizeLeanDoc(doc) {
   delete out._id;
   delete out.__v;
   if (out.projectId) out.projectId = String(out.projectId);
+  if ('companyId' in out) {
+    out.companyId = out.companyId ? String(out.companyId) : null;
+  }
   return out;
 }
 
@@ -36,7 +40,7 @@ function ensureSrvDnsServers() {
 
 /**
  * MongoDB + Mongoose storage adapter with strict per-email data isolation (ownerEmail),
- * fast .lean() read queries, and IPv4 serverless-optimized connection pooling.
+ * Company > Project > Task/Expense hierarchy, fast .lean() reads, and IPv4 serverless pooling.
  */
 class MongoAdapter {
   constructor(uri) {
@@ -60,7 +64,7 @@ class MongoAdapter {
       connectTimeoutMS: 8000,
       socketTimeoutMS: 20000,
       maxPoolSize: 10,
-      family: 4 // Prevent IPv6 DNS/TCP stalls in serverless containers
+      family: 4
     };
 
     try {
@@ -106,13 +110,66 @@ class MongoAdapter {
     return normalizeLeanDoc(doc);
   }
 
+  // ---- Companies (Strictly scoped by ownerEmail) ----
+  async listCompanies(ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!owner) return [];
+    const docs = await Company.find({ ownerEmail: owner }).sort({ name: 1, createdAt: 1 }).lean();
+    return docs.map(normalizeLeanDoc);
+  }
+
+  async getCompanyById(id, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!isValidObjectId(id) || !owner) return null;
+    const doc = await Company.findOne({ _id: id, ownerEmail: owner }).lean();
+    return normalizeLeanDoc(doc);
+  }
+
+  async createCompany(payload, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    const doc = await Company.create({
+      ownerEmail: owner,
+      name: payload.name,
+      color: payload.color || '#4F46E5',
+      note: payload.note || ''
+    });
+    return doc.toJSON();
+  }
+
+  async updateCompany(id, updates, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!isValidObjectId(id) || !owner) return null;
+    const clean = { ...updates };
+    delete clean.ownerEmail;
+    delete clean.id;
+    delete clean._id;
+    const doc = await Company.findOneAndUpdate({ _id: id, ownerEmail: owner }, clean, {
+      new: true,
+      runValidators: true
+    }).lean();
+    return normalizeLeanDoc(doc);
+  }
+
+  async deleteCompany(id, ownerEmail) {
+    const owner = normalizeEmail(ownerEmail);
+    if (!isValidObjectId(id) || !owner) return null;
+    const doc = await Company.findOneAndDelete({ _id: id, ownerEmail: owner }).lean();
+    if (!doc) return null;
+    // Safely detach projects from deleted company without losing project/task/expense records
+    await Project.updateMany(
+      { companyId: id, ownerEmail: owner },
+      { $set: { companyId: null } }
+    );
+    return normalizeLeanDoc(doc);
+  }
+
   async _touchProject(projectId, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(projectId) || !owner) return;
     await Project.updateOne({ _id: projectId, ownerEmail: owner }, { $set: { updatedAt: new Date() } });
   }
 
-  // ---- Projects (Strictly scoped by ownerEmail + fast .lean()) ----
+  // ---- Projects (Strictly scoped by ownerEmail) ----
   async listProjects(ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
@@ -129,8 +186,25 @@ class MongoAdapter {
 
   async createProject(payload, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
+    let companyId = null;
+    if (payload.companyId) {
+      if (!isValidObjectId(payload.companyId)) {
+        const err = new Error('ไม่พบบริษัทที่เลือก');
+        err.status = 400;
+        throw err;
+      }
+      const ownedCompany = await Company.exists({ _id: payload.companyId, ownerEmail: owner });
+      if (!ownedCompany) {
+        const err = new Error('ไม่พบบริษัทที่เลือก หรือคุณไม่มีสิทธิ์เข้าถึง');
+        err.status = 404;
+        throw err;
+      }
+      companyId = payload.companyId;
+    }
+
     const doc = await Project.create({
       ownerEmail: owner,
+      companyId,
       name: payload.name,
       description: payload.description || '',
       category: payload.category || 'ทั่วไป',
@@ -148,6 +222,25 @@ class MongoAdapter {
     delete clean.ownerEmail;
     delete clean.id;
     delete clean._id;
+
+    if (clean.companyId !== undefined) {
+      if (clean.companyId === null || clean.companyId === '') {
+        clean.companyId = null;
+      } else {
+        if (!isValidObjectId(clean.companyId)) {
+          const err = new Error('ไม่พบบริษัทที่เลือก');
+          err.status = 400;
+          throw err;
+        }
+        const ownedCompany = await Company.exists({ _id: clean.companyId, ownerEmail: owner });
+        if (!ownedCompany) {
+          const err = new Error('ไม่พบบริษัทที่เลือก หรือคุณไม่มีสิทธิ์เข้าถึง');
+          err.status = 404;
+          throw err;
+        }
+      }
+    }
+
     if (clean.budget !== undefined) clean.budget = Number(clean.budget);
     if (clean.deadline !== undefined) {
       clean.deadline = clean.deadline ? new Date(clean.deadline) : null;
@@ -171,7 +264,7 @@ class MongoAdapter {
     return normalizeLeanDoc(doc);
   }
 
-  // ---- Tasks (Strictly scoped by ownerEmail + fast .lean()) ----
+  // ---- Tasks (Strictly scoped by ownerEmail) ----
   async listTasks(ownerEmail, projectId = null) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
@@ -239,7 +332,7 @@ class MongoAdapter {
     return normalizeLeanDoc(doc);
   }
 
-  // ---- Expenses (Strictly scoped by ownerEmail + fast .lean()) ----
+  // ---- Expenses (Strictly scoped by ownerEmail) ----
   async listExpenses(ownerEmail, projectId = null) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];

@@ -1,11 +1,19 @@
 /**
  * Main Executive Dashboard Renderer:
- * - 4 KPI Summary Cards
+ * - Company Switcher Bar (บริษัท › โปรเจกต์ › งาน) + Active Company Context Banner
+ * - 4 KPI Summary Cards (auto-scoped to active Company in <1ms)
  * - Status Filter Pills & View Mode Toggle
- * - Clean 5-Element Project Card Grid View & Dense Table View
- * - Expense Category Donut Chart & Recent 5 Expenses Feed
+ * - Clean Project Card Grid View & Dense Table View (with Company badge)
+ * - Expense Category Donut Chart & Recent 5 Expenses Feed (company-scoped)
  */
-import { state, getVisibleProjects, getMatchingExpensesForProject } from './state.js';
+import {
+  state,
+  normalizeCompanyFilter,
+  getActiveCompany,
+  getCompanyScopedMetrics,
+  getVisibleProjects,
+  getMatchingExpensesForProject
+} from './state.js';
 import {
   CATEGORY_META,
   PROJECT_STATUS_META,
@@ -22,19 +30,145 @@ import { renderExpenseDonutChart } from './charts.js';
 
 export function renderDashboard() {
   if (!state.summary) return;
-  renderKpis();
-  renderFilterPillsAndControls();
+  normalizeCompanyFilter();
+  const scoped = getCompanyScopedMetrics();
+  if (!scoped) return;
+
+  renderCompanyBar();
+  renderKpis(scoped.kpis);
+  renderFilterPillsAndControls(scoped.statusCounts);
   renderProjectsList();
-  renderExpenseDonutChart(
-    state.summary.categoryBreakdown,
-    state.summary.kpis.totalPortfolioSpent
-  );
-  renderRecentExpenses();
+  renderExpenseDonutChart(scoped.categoryBreakdown, scoped.kpis.totalPortfolioSpent);
+  renderRecentExpenses(scoped.recentExpenses);
+  renderFinancialScopeLabels();
   refreshIcons();
 }
 
-function renderKpis() {
-  const { kpis } = state.summary;
+function renderCompanyBar() {
+  const pillsContainer = document.getElementById('company-pills');
+  const banner = document.getElementById('active-company-banner');
+  const swatchEl = document.getElementById('active-company-swatch');
+  const nameEl = document.getElementById('active-company-name');
+  const noteEl = document.getElementById('active-company-note');
+
+  if (!pillsContainer) return;
+
+  const companies = state.summary?.companies || [];
+  const totalProjects = state.summary?.projects?.length || 0;
+  const unassignedCount = state.summary?.unassignedProjectsCount || 0;
+
+  const pillClass = (isActive) =>
+    isActive
+      ? 'company-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition bg-slate-900 text-white shadow-sm dark:bg-[#10B981] dark:text-slate-950 sm:text-[13px]'
+      : 'company-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 sm:text-[13px]';
+
+  const countClass = (isActive) =>
+    isActive
+      ? 'tabular-nums rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold text-white dark:bg-slate-950/20 dark:text-slate-950'
+      : 'tabular-nums rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+
+  const items = [];
+
+  // 1. "ทุกบริษัท" pill
+  const isAll = state.companyFilter === 'all';
+  items.push(`
+    <button
+      type="button"
+      role="tab"
+      aria-selected="${isAll ? 'true' : 'false'}"
+      data-company-id="all"
+      class="${pillClass(isAll)}"
+    >
+      <i data-lucide="layers" class="h-3.5 w-3.5 shrink-0 opacity-80"></i>
+      <span>ทุกบริษัท</span>
+      <span class="${countClass(isAll)}">${totalProjects}</span>
+    </button>
+  `);
+
+  // 2. User companies
+  for (const company of companies) {
+    const isActive = state.companyFilter === company.id;
+    const count = company.metrics?.projectCount ?? 0;
+    const safeColor = /^#[0-9A-Fa-f]{6}$/.test(company.color || '') ? company.color : '#4F46E5';
+    items.push(`
+      <button
+        type="button"
+        role="tab"
+        aria-selected="${isActive ? 'true' : 'false'}"
+        data-company-id="${escapeHtml(company.id)}"
+        class="${pillClass(isActive)}"
+      >
+        <span class="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20" style="background-color: ${safeColor}"></span>
+        <span class="max-w-[160px] truncate">${escapeHtml(company.name)}</span>
+        <span class="${countClass(isActive)}">${count}</span>
+      </button>
+    `);
+  }
+
+  // 3. "ไม่ระบุบริษัท" pill (only shown when user has companies AND unassigned projects, or already selected)
+  if (unassignedCount > 0 && (companies.length > 0 || state.companyFilter === 'unassigned')) {
+    const isUnassigned = state.companyFilter === 'unassigned';
+    items.push(`
+      <button
+        type="button"
+        role="tab"
+        aria-selected="${isUnassigned ? 'true' : 'false'}"
+        data-company-id="unassigned"
+        class="${pillClass(isUnassigned)}"
+      >
+        <span class="h-2 w-2 shrink-0 rounded-full bg-slate-400"></span>
+        <span>ไม่ระบุบริษัท</span>
+        <span class="${countClass(isUnassigned)}">${unassignedCount}</span>
+      </button>
+    `);
+  }
+
+  pillsContainer.innerHTML = items.join('');
+
+  // Render Active Company Context Banner
+  const activeCompany = getActiveCompany();
+  if (banner) {
+    if (activeCompany) {
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      const safeColor = /^#[0-9A-Fa-f]{6}$/.test(activeCompany.color || '')
+        ? activeCompany.color
+        : '#4F46E5';
+      if (swatchEl) swatchEl.style.backgroundColor = safeColor;
+      if (nameEl) nameEl.textContent = activeCompany.name;
+      if (noteEl) {
+        noteEl.textContent = activeCompany.note || '';
+        noteEl.classList.toggle('hidden', !activeCompany.note);
+      }
+    } else {
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+    }
+  }
+}
+
+function renderFinancialScopeLabels() {
+  const chartSub = document.getElementById('chart-scope-subtitle');
+  const recentSub = document.getElementById('recent-expenses-subtitle');
+  const activeCompany = getActiveCompany();
+
+  if (activeCompany) {
+    if (chartSub) chartSub.textContent = `ยอดเบิกจ่ายสะสมในบริษัท "${activeCompany.name}"`;
+    if (recentSub) {
+      recentSub.textContent = `5 รายการล่าสุดในบริษัท "${activeCompany.name}" · คลิกเพื่อเปิดดูในโปรเจกต์`;
+    }
+  } else if (state.companyFilter === 'unassigned') {
+    if (chartSub) chartSub.textContent = 'ยอดเบิกจ่ายสะสมจากโปรเจกต์ที่ยังไม่ระบุบริษัท';
+    if (recentSub) {
+      recentSub.textContent = '5 รายการล่าสุด (ไม่ระบุบริษัท) · คลิกเพื่อเปิดดูในโปรเจกต์';
+    }
+  } else {
+    if (chartSub) chartSub.textContent = 'ยอดเบิกจ่ายสะสมจากทุกโปรเจกต์';
+    if (recentSub) recentSub.textContent = '5 รายการล่าสุดจากทุกโปรเจกต์ · คลิกเพื่อเปิดดูในโปรเจกต์';
+  }
+}
+
+function renderKpis(kpis) {
 
   // Card 1: Active Projects
   const activeCountEl = document.getElementById('kpi-active-count');
@@ -157,8 +291,7 @@ function renderKpis() {
   }
 }
 
-function renderFilterPillsAndControls() {
-  const counts = state.summary.statusCounts || {};
+function renderFilterPillsAndControls(counts = {}) {
   const pills = document.querySelectorAll('#status-filter-pills .filter-pill');
 
   pills.forEach((pill) => {
@@ -282,22 +415,36 @@ function renderProjectsList() {
     emptyState.classList.remove('hidden');
 
     const totalOwned = state.summary?.projects?.length || 0;
+    const activeCompany = getActiveCompany();
     const isBrandNewAccount = totalOwned === 0;
     const emptyTitle = document.getElementById('empty-state-title');
     const emptySubtitle = document.getElementById('empty-state-subtitle');
     const emptyResetBtn = document.getElementById('empty-reset-btn');
 
     if (isBrandNewAccount) {
-      if (emptyTitle) emptyTitle.textContent = 'ยังไม่มีโปรเจกต์ในบัญชีนี้';
+      if (emptyTitle) {
+        emptyTitle.textContent = activeCompany
+          ? `ยังไม่มีโปรเจกต์ในบริษัท "${activeCompany.name}"`
+          : 'ยังไม่มีโปรเจกต์ในบัญชีนี้';
+      }
       if (emptySubtitle) {
         const emailLabel = state.user?.email ? ` (${state.user.email})` : '';
-        emptySubtitle.textContent = `พื้นที่ทำงานของคุณ${emailLabel} พร้อมใช้งานแล้ว กดปุ่ม "+ เพิ่มโปรเจกต์ใหม่" เพื่อเริ่มสร้างโปรเจกต์แรกของคุณ`;
+        emptySubtitle.textContent = activeCompany
+          ? `กดปุ่ม "+ เพิ่มโปรเจกต์ใหม่" เพื่อเริ่มสร้างโปรเจกต์แรกภายใต้บริษัท "${activeCompany.name}"`
+          : `พื้นที่ทำงานของคุณ${emailLabel} พร้อมใช้งานแล้ว กดปุ่ม "+ เพิ่มโปรเจกต์ใหม่" เพื่อเริ่มสร้างโปรเจกต์แรกของคุณ`;
       }
       emptyResetBtn?.classList.add('hidden');
+    } else if (activeCompany && state.statusFilter === 'all' && !state.searchQuery.trim()) {
+      if (emptyTitle) emptyTitle.textContent = `ยังไม่มีโปรเจกต์ในบริษัท "${activeCompany.name}"`;
+      if (emptySubtitle) {
+        emptySubtitle.textContent =
+          'กดปุ่ม "+ เพิ่มโปรเจกต์ใหม่" เพื่อสร้างโปรเจกต์ในบริษัทนี้ หรือสลับกลับไปดูทุกบริษัท';
+      }
+      emptyResetBtn?.classList.remove('hidden');
     } else {
       if (emptyTitle) emptyTitle.textContent = 'ไม่พบโปรเจกต์ที่ตรงกับเงื่อนไข';
       if (emptySubtitle) {
-        emptySubtitle.textContent = 'ลองเปลี่ยนตัวกรองสถานะ ล้างคำค้นหา หรือสร้างโปรเจกต์ใหม่';
+        emptySubtitle.textContent = 'ลองเปลี่ยนตัวกรองบริษัท/สถานะ ล้างคำค้นหา หรือสร้างโปรเจกต์ใหม่';
       }
       emptyResetBtn?.classList.remove('hidden');
     }
@@ -346,6 +493,16 @@ function renderProjectCard(project) {
       ? 'border-red-200/90 hover:border-red-400 dark:border-red-500/35 dark:hover:border-red-400'
       : 'border-[#E2E8F0] hover:border-indigo-300 dark:border-[#334155] dark:hover:border-emerald-500/60';
 
+  const safeCompanyColor = /^#[0-9A-Fa-f]{6}$/.test(project.companyColor || '')
+    ? project.companyColor
+    : '#4F46E5';
+  const companyTagHtml = project.companyName
+    ? `<span class="mb-1 inline-flex max-w-full items-center gap-1.5 rounded-md bg-slate-100/90 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+         <span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background-color: ${safeCompanyColor}"></span>
+         <span class="truncate">${escapeHtml(project.companyName)}</span>
+       </span>`
+    : '';
+
   return `
     <article
       data-open-project="${escapeHtml(project.id)}"
@@ -354,11 +511,14 @@ function renderProjectCard(project) {
       class="group flex cursor-pointer flex-col justify-between rounded-2xl border bg-white p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-cardHover focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] dark:bg-[#1E293B] dark:focus-visible:ring-[#10B981] ${cardBorderHighlight}"
     >
       <div class="space-y-4">
-        <!-- 1. Header: Project Name + Status Badge -->
+        <!-- 1. Header: Company Tag + Project Name + Status Badge -->
         <div class="flex items-start justify-between gap-3">
-          <h3 class="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[#4F46E5] dark:text-white dark:group-hover:text-[#10B981]">
-            ${escapeHtml(project.name)}
-          </h3>
+          <div class="min-w-0 flex-1">
+            ${companyTagHtml}
+            <h3 class="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 transition-colors group-hover:text-[#4F46E5] dark:text-white dark:group-hover:text-[#10B981]">
+              ${escapeHtml(project.name)}
+            </h3>
+          </div>
           <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusMeta.badgeClass}">
             <span class="h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}"></span>
             ${escapeHtml(statusMeta.label)}
@@ -422,6 +582,13 @@ function renderProjectTableRow(project) {
       ? 'bg-[#10B981]'
       : 'bg-[#4F46E5] dark:bg-[#10B981]';
 
+  const safeCompanyColor = /^#[0-9A-Fa-f]{6}$/.test(project.companyColor || '')
+    ? project.companyColor
+    : '#4F46E5';
+  const companySubHtml = project.companyName
+    ? `<span class="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300"><span class="h-1.5 w-1.5 rounded-full" style="background-color: ${safeCompanyColor}"></span>${escapeHtml(project.companyName)}</span> · `
+    : '';
+
   return `
     <tr
       data-open-project="${escapeHtml(project.id)}"
@@ -430,7 +597,7 @@ function renderProjectTableRow(project) {
       <td class="px-4 py-3.5">
         <div class="max-w-xs">
           <p class="truncate font-bold text-slate-900 dark:text-white">${escapeHtml(project.name)}</p>
-          <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-400">${escapeHtml(project.category || 'ทั่วไป')}</p>
+          <p class="mt-0.5 truncate text-xs text-slate-400 dark:text-slate-400">${companySubHtml}${escapeHtml(project.category || 'ทั่วไป')}</p>
         </div>
       </td>
       <td class="whitespace-nowrap px-4 py-3.5">
@@ -476,11 +643,10 @@ function renderProjectTableRow(project) {
   `;
 }
 
-function renderRecentExpenses() {
+function renderRecentExpenses(list = []) {
   const container = document.getElementById('recent-expenses-list');
   if (!container) return;
 
-  const list = state.summary.recentExpenses || [];
   if (list.length === 0) {
     container.innerHTML = `
       <div class="py-10 text-center text-sm text-slate-400 dark:text-slate-500">
@@ -493,6 +659,15 @@ function renderRecentExpenses() {
   container.innerHTML = list
     .map((exp) => {
       const catMeta = CATEGORY_META[exp.category] || CATEGORY_META['อื่นๆ'];
+      const safeCompanyColor = /^#[0-9A-Fa-f]{6}$/.test(exp.companyColor || '')
+        ? exp.companyColor
+        : '#4F46E5';
+      const companyBadge = exp.companyName
+        ? `<span class="inline-flex max-w-[130px] items-center gap-1 truncate rounded-md bg-slate-100/90 px-2 py-0.5 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+             <span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background-color: ${safeCompanyColor}"></span>
+             <span class="truncate">${escapeHtml(exp.companyName)}</span>
+           </span>`
+        : '';
       return `
         <button
           type="button"
@@ -506,6 +681,7 @@ function renderRecentExpenses() {
               </p>
             </div>
             <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              ${companyBadge}
               <span class="max-w-[200px] truncate rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 ${escapeHtml(exp.projectName)}
               </span>

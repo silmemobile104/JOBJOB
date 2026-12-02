@@ -9,13 +9,14 @@ router.get('/summary', async (req, res, next) => {
   try {
     const ownerEmail = req.user.email;
     const storage = getStorage();
-    const [projects, tasks, expenses] = await Promise.all([
+    const [companies, projects, tasks, expenses] = await Promise.all([
+      storage.listCompanies(ownerEmail),
       storage.listProjects(ownerEmail),
       storage.listTasks(ownerEmail),
       storage.listExpenses(ownerEmail)
     ]);
 
-    const summary = buildDashboardSummary(projects, tasks, expenses);
+    const summary = buildDashboardSummary(projects, tasks, expenses, companies);
     res.json({
       ...summary,
       ownerEmail,
