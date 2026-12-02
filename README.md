@@ -38,6 +38,19 @@ npm start
    ```
 4. รีสตาร์ตเซิร์ฟเวอร์ — ปุ่ม **"เข้าสู่ระบบด้วย Google"** จะเปิดใช้งานจริงทันที (และโหมดทดสอบ Dev Mode จะถูกปิดอัตโนมัติ)
 
+### การ Deploy ขึ้น Vercel
+1. ไปที่ https://vercel.com/new → Import Git Repository (`JOBJOB`)
+2. Vercel จะอ่านค่าจาก [vercel.json](file:///d:/Programer/Visual%20Studio/JOBJOB/vercel.json) (`buildCommand: npm run build`, `outputDirectory: public`) ให้อัตโนมัติ
+3. ตั้งค่า **Environment Variables** บน Vercel Project Settings:
+   - `MONGO_URI` (หรือ `MONGODB_URI`) — Connection String ของ MongoDB Atlas *(ต้องเปิด IP `0.0.0.0/0` ใน MongoDB Atlas → Network Access)*
+   - `GOOGLE_CLIENT_ID` — OAuth Client ID
+   - `GOOGLE_CLIENT_SECRET` — OAuth Client Secret
+   - `SESSION_SECRET` — รหัสลับสุ่มยาวๆ สำหรับเซ็น Session Cookie
+   - *(ไม่บังคับ)* `GOOGLE_CALLBACK_URL` — หากไม่ใส่ ระบบจะสร้าง `https://<โดเมน-vercel>/auth/google/callback` ให้อัตโนมัติ
+4. หลัง Deploy เสร็จ นำโดเมนจริง (เช่น `https://jobjob.vercel.app`) ไปเพิ่มใน **Google Cloud Console → OAuth 2.0 Client**:
+   - **Authorized JavaScript origins:** `https://jobjob.vercel.app`
+   - **Authorized redirect URIs:** `https://jobjob.vercel.app/auth/google/callback`
+
 ### ฐานข้อมูล (MongoDB + Local JSON Fallback)
 - หากยังไม่ได้ตั้งค่า `MONGODB_URI` ในไฟล์ `.env` ระบบจะสลับไปใช้ฐานข้อมูลไฟล์ JSON ภายในเครื่อง (`data/db.json`) พร้อมข้อมูลตัวอย่างภาษาไทย 5 โปรเจกต์ให้อัตโนมัติ
 - หากต้องการเชื่อมต่อ MongoDB ให้คัดลอก `.env.example` เป็น `.env` แล้วระบุ `MONGODB_URI`

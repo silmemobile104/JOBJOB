@@ -194,7 +194,7 @@ export function openReceiptPreview(url, title = 'สลิป / ใบเสร�
   if (titleEl) titleEl.textContent = `หลักฐานใบเสร็จ: ${title}`;
   if (openLink) openLink.href = url;
 
-  const isPdf = /\.pdf(\?.*)?$/i.test(url);
+  const isPdf = /\.pdf(\?.*)?$/i.test(url) || /^data:application\/pdf;/i.test(url);
   if (bodyEl) {
     if (isPdf) {
       bodyEl.innerHTML = `

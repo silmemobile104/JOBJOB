@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { OAuth2Client } = require('google-auth-library');
 const {
+  APP_URL,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
   GOOGLE_CALLBACK_URL,
@@ -25,8 +26,29 @@ function isGoogleGisEnabled() {
   return Boolean(GOOGLE_CLIENT_ID);
 }
 
-function createOAuthClient() {
-  return new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET || undefined, GOOGLE_CALLBACK_URL);
+/**
+ * Resolves the Google OAuth callback URL cleanly across localhost and Vercel HTTPS deployments.
+ */
+function resolveCallbackUrl(req) {
+  if (GOOGLE_CALLBACK_URL) {
+    return GOOGLE_CALLBACK_URL;
+  }
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+  const host = forwardedHost || req.get('host');
+  if (host) {
+    const proto = forwardedProto || req.protocol || 'http';
+    return `${proto}://${host}/auth/google/callback`;
+  }
+  return `${APP_URL}/auth/google/callback`;
+}
+
+function createOAuthClient(req) {
+  return new OAuth2Client(
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET || undefined,
+    resolveCallbackUrl(req)
+  );
 }
 
 function isValidEmail(email) {
@@ -42,14 +64,14 @@ router.get('/api/auth/me', (req, res) => {
       googleOAuthEnabled: isGoogleOAuthEnabled(),
       googleGisEnabled: isGoogleGisEnabled(),
       googleClientId: GOOGLE_CLIENT_ID || null,
-      callbackUrl: GOOGLE_CALLBACK_URL,
+      callbackUrl: resolveCallbackUrl(req),
       devLoginEnabled: ALLOW_DEV_LOGIN
     }
   });
 });
 
 // GET /auth/google — initiates Google OAuth 2.0 Authorization Code flow
-router.get('/auth/google', (_req, res) => {
+router.get('/auth/google', (req, res) => {
   if (!isGoogleOAuthEnabled()) {
     return res.redirect('/?authError=google_not_configured');
   }
@@ -57,7 +79,7 @@ router.get('/auth/google', (_req, res) => {
   const state = crypto.randomBytes(24).toString('hex');
   setOAuthStateCookie(res, state);
 
-  const client = createOAuthClient();
+  const client = createOAuthClient(req);
   const authUrl = client.generateAuthUrl({
     access_type: 'online',
     scope: ['openid', 'email', 'profile'],
@@ -86,7 +108,7 @@ router.get('/auth/google/callback', async (req, res) => {
   }
 
   try {
-    const client = createOAuthClient();
+    const client = createOAuthClient(req);
     const { tokens } = await client.getToken(code);
 
     if (!tokens.id_token) {
@@ -126,7 +148,7 @@ router.get('/auth/google/callback', async (req, res) => {
 });
 
 // POST /api/auth/google-token — verifies Google Identity Services (GIS) ID token directly
-router.post('/api/auth/google-token', async (req, res, next) => {
+router.post('/api/auth/google-token', async (req, res) => {
   try {
     if (!isGoogleGisEnabled()) {
       return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID ในไฟล์ .env' });
@@ -137,7 +159,7 @@ router.post('/api/auth/google-token', async (req, res, next) => {
       return res.status(400).json({ error: 'ไม่พบ Google credential token' });
     }
 
-    const client = createOAuthClient();
+    const client = createOAuthClient(req);
     const ticket = await client.verifyIdToken({
       idToken: credential,
       audience: GOOGLE_CLIENT_ID

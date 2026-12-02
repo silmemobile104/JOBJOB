@@ -37,23 +37,29 @@ class MongoAdapter {
   }
 
   async init() {
+    if (mongoose.connection.readyState === 1) {
+      this.dbName = mongoose.connection.name;
+      return;
+    }
+
     if (this.uri.startsWith('mongodb+srv://')) {
       ensureSrvDnsServers();
     }
 
+    const connectOptions = {
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 10
+    };
+
     try {
-      await mongoose.connect(this.uri, {
-        serverSelectionTimeoutMS: 10000
-      });
+      await mongoose.connect(this.uri, connectOptions);
     } catch (err) {
       if (
         this.uri.startsWith('mongodb+srv://') &&
         /querySrv\s+(ECONNREFUSED|ETIMEOUT|ENOTFOUND)/i.test(err.message || '')
       ) {
         dns.setServers(['1.1.1.1', '8.8.8.8']);
-        await mongoose.connect(this.uri, {
-          serverSelectionTimeoutMS: 10000
-        });
+        await mongoose.connect(this.uri, connectOptions);
       } else {
         throw err;
       }

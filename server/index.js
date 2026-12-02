@@ -1,7 +1,7 @@
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
-const { PORT, PUBLIC_DIR, UPLOAD_DIR, ROOT_DIR } = require('./config/env');
+const { PORT, PUBLIC_DIR, UPLOAD_DIR, ROOT_DIR, IS_VERCEL } = require('./config/env');
 const { initStorage, getStorage } = require('./storage');
 const { attachSessionUser, requireAuth } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
@@ -13,9 +13,10 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(cors({ origin: true, credentials: true }));
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
   app.use(express.urlencoded({ extended: true }));
 
   // Attach verified user session from signed HttpOnly cookie
@@ -29,8 +30,10 @@ function createApp() {
     res.sendFile(path.join(ROOT_DIR, 'node_modules', 'lucide', 'dist', 'umd', 'lucide.min.js'));
   });
 
-  // Uploaded receipts (protected by authenticated session)
-  app.use('/uploads', requireAuth, express.static(UPLOAD_DIR));
+  // Uploaded receipts (protected by authenticated session; local disk only)
+  if (!IS_VERCEL) {
+    app.use('/uploads', requireAuth, express.static(UPLOAD_DIR));
+  }
 
   // Public health check
   app.get('/api/health', (_req, res) => {
