@@ -1,5 +1,6 @@
 /**
  * Vercel Serverless Function Entrypoint for JOBJOB Express App
+ * Skips MongoDB cold-start wait on stateless cookie-only endpoints for instant response.
  */
 const { initStorage } = require('../server/storage');
 const { createApp } = require('../server/index');
@@ -7,10 +8,13 @@ const { createApp } = require('../server/index');
 const app = createApp();
 let initPromise = null;
 
+// Stateless routes that only inspect/set signed cookies and do NOT require MongoDB
+const STATELESS_PATHS = new Set(['/api/auth/me', '/auth/google', '/api/auth/logout']);
+
 async function ensureReady() {
   if (!initPromise) {
     initPromise = initStorage().catch((err) => {
-      initPromise = null; // Allow clean retry on subsequent invocation if cold start failed
+      initPromise = null;
       throw err;
     });
   }
@@ -19,7 +23,14 @@ async function ensureReady() {
 
 module.exports = async (req, res) => {
   try {
-    await ensureReady();
+    const pathname = (req.url || '').split('?')[0];
+    const hasSessionCookie = String(req.headers.cookie || '').includes('jobjob_session=');
+    const skipDbInit =
+      STATELESS_PATHS.has(pathname) || (pathname === '/api/auth/bootstrap' && !hasSessionCookie);
+
+    if (!skipDbInit) {
+      await ensureReady();
+    }
     return app(req, res);
   } catch (err) {
     console.error('[JOBJOB Vercel Init Error]', err);

@@ -8,7 +8,8 @@ const {
   GOOGLE_CALLBACK_URL,
   ALLOW_DEV_LOGIN
 } = require('../config/env');
-const { getStorage } = require('../storage');
+const { getStorage, initStorage } = require('../storage');
+const { buildDashboardSummary } = require('../utils/metrics');
 const {
   setSessionCookie,
   clearSessionCookie,
@@ -68,6 +69,51 @@ router.get('/api/auth/me', (req, res) => {
       devLoginEnabled: ALLOW_DEV_LOGIN
     }
   });
+});
+
+// GET /api/auth/bootstrap — single-request initial load (auth + dashboard summary in 1 round-trip!)
+router.get('/api/auth/bootstrap', async (req, res, next) => {
+  try {
+    const authConfig = {
+      googleOAuthEnabled: isGoogleOAuthEnabled(),
+      googleGisEnabled: isGoogleGisEnabled(),
+      googleClientId: GOOGLE_CLIENT_ID || null,
+      callbackUrl: resolveCallbackUrl(req),
+      devLoginEnabled: ALLOW_DEV_LOGIN
+    };
+
+    if (!req.user || !req.user.email) {
+      return res.json({
+        authenticated: false,
+        user: null,
+        authConfig,
+        summary: null
+      });
+    }
+
+    const storage = await initStorage();
+    const ownerEmail = req.user.email;
+    const [projects, tasks, expenses] = await Promise.all([
+      storage.listProjects(ownerEmail),
+      storage.listTasks(ownerEmail),
+      storage.listExpenses(ownerEmail)
+    ]);
+
+    const summary = buildDashboardSummary(projects, tasks, expenses);
+    return res.json({
+      authenticated: true,
+      user: req.user,
+      authConfig,
+      summary: {
+        ...summary,
+        ownerEmail,
+        storageMode: storage.mode,
+        generatedAt: new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // GET /auth/google — initiates Google OAuth 2.0 Authorization Code flow

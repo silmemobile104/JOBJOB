@@ -48,6 +48,10 @@ export const api = {
     return request('/api/auth/me');
   },
 
+  getAuthBootstrap() {
+    return request('/api/auth/bootstrap');
+  },
+
   loginWithGoogleToken(credential) {
     return request('/api/auth/google-token', {
       method: 'POST',

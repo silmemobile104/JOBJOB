@@ -163,9 +163,24 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
       };
     });
 
-  // Expense titles indexed by projectId so frontend search can match expenses cleanly
+  // Expense titles indexed by projectId + full tasks & expenses grouped by projectId for 0ms Drawer opening
   const expenseSearchIndex = {};
-  for (const exp of expenses) {
+  const tasksByProject = {};
+  const expensesByProject = {};
+
+  for (const task of tasks) {
+    if (!tasksByProject[task.projectId]) tasksByProject[task.projectId] = [];
+    tasksByProject[task.projectId].push(task);
+  }
+
+  const sortedAllExpenses = [...expenses].sort((a, b) => {
+    const dateDiff =
+      new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime();
+    if (dateDiff !== 0) return dateDiff;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+
+  for (const exp of sortedAllExpenses) {
     if (!expenseSearchIndex[exp.projectId]) expenseSearchIndex[exp.projectId] = [];
     expenseSearchIndex[exp.projectId].push({
       id: exp.id,
@@ -174,6 +189,8 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
       amount: exp.amount,
       note: exp.note || ''
     });
+    if (!expensesByProject[exp.projectId]) expensesByProject[exp.projectId] = [];
+    expensesByProject[exp.projectId].push(exp);
   }
 
   return {
@@ -202,6 +219,8 @@ function buildDashboardSummary(projects = [], tasks = [], expenses = [], now = n
     categoryBreakdown,
     recentExpenses,
     expenseSearchIndex,
+    tasksByProject,
+    expensesByProject,
     projects: enrichedProjects
   };
 }

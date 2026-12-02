@@ -39,7 +39,18 @@ async function loadDashboard() {
   }
 }
 
-async function enterAuthenticatedWorkspace(user) {
+function buildLocalProjectDetail(projectId) {
+  if (!state.summary) return null;
+  const project = state.summary.projects?.find((p) => p.id === projectId);
+  if (!project) return null;
+  return {
+    project,
+    tasks: state.summary.tasksByProject?.[projectId] || [],
+    expenses: state.summary.expensesByProject?.[projectId] || []
+  };
+}
+
+async function enterAuthenticatedWorkspace(user, prefetchedSummary = null) {
   state.user = user;
   resetWorkspaceState();
   closeAllModals();
@@ -47,7 +58,12 @@ async function enterAuthenticatedWorkspace(user) {
   destroyExpenseChart();
   setSearchQuery('');
   showAppShell();
-  await loadDashboard();
+  if (prefetchedSummary) {
+    state.summary = prefetchedSummary;
+    renderDashboard();
+  } else {
+    await loadDashboard();
+  }
 }
 
 function exitToAuthScreen(errorMessage = '') {
@@ -63,10 +79,11 @@ function exitToAuthScreen(errorMessage = '') {
 async function bootstrapAuth() {
   showBootLoader(true);
   try {
-    const authRes = await api.getAuthMe();
-    state.authConfig = authRes.authConfig || {};
-    if (authRes.authenticated && authRes.user) {
-      await enterAuthenticatedWorkspace(authRes.user);
+    // Single round-trip fetches both auth status AND full dashboard summary!
+    const boot = await api.getAuthBootstrap();
+    state.authConfig = boot.authConfig || {};
+    if (boot.authenticated && boot.user) {
+      await enterAuthenticatedWorkspace(boot.user, boot.summary || null);
     } else {
       exitToAuthScreen();
     }
@@ -112,9 +129,19 @@ async function handleLogout() {
 }
 
 async function openProjectDrawer(projectId, initialTab = 'tasks') {
+  state.activeProjectId = projectId;
+  state.drawerTab = initialTab;
+
+  // Instant 0ms Drawer open from cached dashboard summary!
+  const cachedDetail = buildLocalProjectDetail(projectId);
+  if (cachedDetail) {
+    state.activeProjectDetail = cachedDetail;
+    openDrawerShell();
+    renderDrawer();
+    return;
+  }
+
   try {
-    state.activeProjectId = projectId;
-    state.drawerTab = initialTab;
     openDrawerShell();
     state.activeProjectDetail = await api.getProjectDetail(projectId);
     renderDrawer();
@@ -133,22 +160,58 @@ function closeProjectDrawer() {
 }
 
 /**
- * Refreshes both main dashboard KPIs/charts and open drawer simultaneously.
+ * Refreshes both main dashboard KPIs/charts and open drawer in 1 single API call.
  */
 async function syncAllViews() {
-  const jobs = [api.getDashboardSummary()];
-  if (state.activeProjectId) {
-    jobs.push(api.getProjectDetail(state.activeProjectId));
-  }
-
-  const [summary, detail] = await Promise.all(jobs);
+  const summary = await api.getDashboardSummary();
   state.summary = summary;
   renderDashboard();
 
-  if (detail && state.activeProjectId) {
-    state.activeProjectDetail = detail;
-    renderDrawer();
+  if (state.activeProjectId) {
+    const detail = buildLocalProjectDetail(state.activeProjectId);
+    if (detail) {
+      state.activeProjectDetail = detail;
+      renderDrawer();
+    }
   }
+}
+
+/**
+ * Optimistically recomputes local project progress & blocked counts for instant <5ms UI feedback.
+ */
+function applyOptimisticTaskStatus(taskId, nextStatus) {
+  const detail = state.activeProjectDetail;
+  if (!detail || !detail.project) return null;
+
+  const task = detail.tasks.find((t) => t.id === taskId);
+  if (!task) return null;
+
+  const prevStatus = task.status;
+  task.status = nextStatus;
+
+  const totalTasks = detail.tasks.length;
+  const doneTasks = detail.tasks.filter((t) => t.status === 'done').length;
+  const blockedTasks = detail.tasks.filter((t) => t.status === 'blocked').length;
+  const inProgressTasks = detail.tasks.filter((t) => t.status === 'in_progress').length;
+  const progressPercent =
+    totalTasks > 0
+      ? Math.round((doneTasks / totalTasks) * 100)
+      : detail.project.status === 'completed'
+        ? 100
+        : 0;
+
+  detail.project.metrics = {
+    ...detail.project.metrics,
+    totalTasks,
+    doneTasks,
+    blockedTasks,
+    inProgressTasks,
+    progressPercent
+  };
+
+  renderDrawer();
+  renderDashboard();
+  return prevStatus;
 }
 
 function setSearchQuery(value) {
@@ -315,17 +378,24 @@ function bindDrawerEvents() {
     syncDrawerTabs();
   });
 
-  // Inline Status Switcher
+  // Inline Status Switcher (Instant Optimistic UI + background save)
   document.getElementById('drawer-status-select')?.addEventListener('change', async (e) => {
-    if (!state.activeProjectId) return;
+    if (!state.activeProjectId || !state.activeProjectDetail?.project) return;
     const newStatus = e.target.value;
+    const prevStatus = state.activeProjectDetail.project.status;
+    state.activeProjectDetail.project.status = newStatus;
+    renderDrawer();
+    renderDashboard();
+
     try {
       await api.updateProject(state.activeProjectId, { status: newStatus });
-      await syncAllViews();
+      syncAllViews();
       showToast('อัปเดตสถานะโปรเจกต์เรียบร้อย', 'success');
     } catch (err) {
-      showToast(err.message, 'error');
+      state.activeProjectDetail.project.status = prevStatus;
       renderDrawer();
+      renderDashboard();
+      showToast(err.message, 'error');
     }
   });
 
@@ -399,24 +469,20 @@ function bindDrawerEvents() {
     }
   });
 
-  // Delegated Task Actions (Checkbox toggle, Flag blocked, Edit, Delete, Collapse completed)
+  // Delegated Task Actions (Instant Optimistic UI for Checkbox toggle & Flag blocked!)
   document.getElementById('drawer-tasks-container')?.addEventListener('change', async (e) => {
     const checkbox = e.target.closest('[data-toggle-task]');
     if (!checkbox) return;
 
     const taskId = checkbox.dataset.toggleTask;
     const nextStatus = checkbox.checked ? 'done' : 'in_progress';
+    const prevStatus = applyOptimisticTaskStatus(taskId, nextStatus);
 
     try {
       await api.updateTask(taskId, { status: nextStatus });
-      await syncAllViews();
-      showToast(
-        nextStatus === 'done' ? 'อัปเดตงานเป็นเสร็จแล้ว' : 'เปลี่ยนสถานะกลับเป็นกำลังทำ',
-        'success',
-        2000
-      );
+      syncAllViews();
     } catch (err) {
-      checkbox.checked = !checkbox.checked;
+      if (prevStatus) applyOptimisticTaskStatus(taskId, prevStatus);
       showToast(err.message, 'error');
     }
   });
@@ -429,16 +495,17 @@ function bindDrawerEvents() {
       return;
     }
 
-    // Flag / Unflag as blocked
+    // Flag / Unflag as blocked (Instant Optimistic UI!)
     const flagBtn = e.target.closest('[data-flag-task]');
     if (flagBtn) {
       const taskId = flagBtn.dataset.flagTask;
       const task = state.activeProjectDetail?.tasks.find((t) => t.id === taskId);
       if (!task) return;
       const nextStatus = task.status === 'blocked' ? 'in_progress' : 'blocked';
+      const prevStatus = applyOptimisticTaskStatus(taskId, nextStatus);
       try {
         await api.updateTask(taskId, { status: nextStatus });
-        await syncAllViews();
+        syncAllViews();
         showToast(
           nextStatus === 'blocked'
             ? 'ติดธง "ติดปัญหา / ค้างอยู่" และปักหมุดด้านบนแล้ว'
@@ -446,6 +513,7 @@ function bindDrawerEvents() {
           nextStatus === 'blocked' ? 'warning' : 'success'
         );
       } catch (err) {
+        if (prevStatus) applyOptimisticTaskStatus(taskId, prevStatus);
         showToast(err.message, 'error');
       }
       return;

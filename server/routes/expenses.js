@@ -63,12 +63,12 @@ function validateExpensePayload(body, isPartial = false) {
 }
 
 async function getUpdatedProjectSnapshot(storage, projectId, ownerEmail) {
-  const project = await storage.getProjectById(projectId, ownerEmail);
-  if (!project) return null;
-  const [tasks, expenses] = await Promise.all([
+  const [project, tasks, expenses] = await Promise.all([
+    storage.getProjectById(projectId, ownerEmail),
     storage.listTasks(ownerEmail, projectId),
     storage.listExpenses(ownerEmail, projectId)
   ]);
+  if (!project) return null;
   return enrichProject(project, tasks, expenses);
 }
 

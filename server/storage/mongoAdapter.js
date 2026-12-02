@@ -14,6 +14,15 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
+function normalizeLeanDoc(doc) {
+  if (!doc) return null;
+  const out = { ...doc, id: String(doc._id) };
+  delete out._id;
+  delete out.__v;
+  if (out.projectId) out.projectId = String(out.projectId);
+  return out;
+}
+
 /**
  * Ensures SRV DNS lookups succeed on Windows when Node's c-ares resolver defaults to loopback (127.0.0.1).
  */
@@ -27,7 +36,8 @@ function ensureSrvDnsServers() {
 }
 
 /**
- * MongoDB + Mongoose storage adapter with strict per-email data isolation (ownerEmail).
+ * MongoDB + Mongoose storage adapter with strict per-email data isolation (ownerEmail),
+ * fast .lean() read queries, and IPv4 serverless-optimized connection pooling.
  */
 class MongoAdapter {
   constructor(uri) {
@@ -47,8 +57,11 @@ class MongoAdapter {
     }
 
     const connectOptions = {
-      serverSelectionTimeoutMS: 10000,
-      maxPoolSize: 10
+      serverSelectionTimeoutMS: 8000,
+      connectTimeoutMS: 8000,
+      socketTimeoutMS: 20000,
+      maxPoolSize: 10,
+      family: 4 // Prevent IPv6 DNS/TCP stalls in serverless containers
     };
 
     try {
@@ -83,15 +96,15 @@ class MongoAdapter {
         }
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-    return doc.toJSON();
+    ).lean();
+    return normalizeLeanDoc(doc);
   }
 
   async getUserByEmail(email) {
     const owner = normalizeEmail(email);
     if (!owner) return null;
-    const doc = await User.findOne({ email: owner });
-    return doc ? doc.toJSON() : null;
+    const doc = await User.findOne({ email: owner }).lean();
+    return normalizeLeanDoc(doc);
   }
 
   // ---- Scoped Demo Seeding ----
@@ -103,13 +116,13 @@ class MongoAdapter {
 
     const existing = await Project.countDocuments({ ownerEmail: owner });
     if (!force && existing > 0) {
+      const [tasksCount, expensesCount] = await Promise.all([
+        Task.countDocuments({ ownerEmail: owner }),
+        Expense.countDocuments({ ownerEmail: owner })
+      ]);
       return {
         seeded: false,
-        counts: {
-          projects: existing,
-          tasks: await Task.countDocuments({ ownerEmail: owner }),
-          expenses: await Expense.countDocuments({ ownerEmail: owner })
-        }
+        counts: { projects: existing, tasks: tasksCount, expenses: expensesCount }
       };
     }
 
@@ -124,8 +137,9 @@ class MongoAdapter {
     const seed = generateSeedData(owner);
     const idMap = new Map();
 
-    for (const p of seed.projects) {
-      const created = await Project.create({
+    // Insert all 5 demo projects in a single DB round trip
+    const insertedProjects = await Project.insertMany(
+      seed.projects.map((p) => ({
         ownerEmail: owner,
         name: p.name,
         description: p.description,
@@ -135,9 +149,12 @@ class MongoAdapter {
         deadline: p.deadline ? new Date(p.deadline) : null,
         createdAt: new Date(p.createdAt),
         updatedAt: new Date(p.updatedAt)
-      });
-      idMap.set(p.id, created._id);
-    }
+      }))
+    );
+
+    seed.projects.forEach((p, idx) => {
+      idMap.set(p.id, insertedProjects[idx]._id);
+    });
 
     const taskDocs = seed.tasks.map((t) => ({
       ownerEmail: owner,
@@ -150,7 +167,6 @@ class MongoAdapter {
       createdAt: new Date(t.createdAt),
       updatedAt: new Date(t.updatedAt)
     }));
-    await Task.insertMany(taskDocs);
 
     const expenseDocs = seed.expenses.map((e) => ({
       ownerEmail: owner,
@@ -163,12 +179,13 @@ class MongoAdapter {
       receiptUrl: e.receiptUrl,
       createdAt: new Date(e.createdAt)
     }));
-    await Expense.insertMany(expenseDocs);
+
+    await Promise.all([Task.insertMany(taskDocs), Expense.insertMany(expenseDocs)]);
 
     return {
       seeded: true,
       counts: {
-        projects: seed.projects.length,
+        projects: insertedProjects.length,
         tasks: taskDocs.length,
         expenses: expenseDocs.length
       }
@@ -178,25 +195,22 @@ class MongoAdapter {
   async _touchProject(projectId, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(projectId) || !owner) return;
-    await Project.findOneAndUpdate(
-      { _id: projectId, ownerEmail: owner },
-      { updatedAt: new Date() }
-    );
+    await Project.updateOne({ _id: projectId, ownerEmail: owner }, { $set: { updatedAt: new Date() } });
   }
 
-  // ---- Projects (Strictly scoped by ownerEmail) ----
+  // ---- Projects (Strictly scoped by ownerEmail + fast .lean()) ----
   async listProjects(ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
-    const docs = await Project.find({ ownerEmail: owner }).sort({ updatedAt: -1 });
-    return docs.map((d) => d.toJSON());
+    const docs = await Project.find({ ownerEmail: owner }).sort({ updatedAt: -1 }).lean();
+    return docs.map(normalizeLeanDoc);
   }
 
   async getProjectById(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Project.findOne({ _id: id, ownerEmail: owner });
-    return doc ? doc.toJSON() : null;
+    const doc = await Project.findOne({ _id: id, ownerEmail: owner }).lean();
+    return normalizeLeanDoc(doc);
   }
 
   async createProject(payload, ownerEmail) {
@@ -227,23 +241,23 @@ class MongoAdapter {
     const doc = await Project.findOneAndUpdate({ _id: id, ownerEmail: owner }, clean, {
       new: true,
       runValidators: true
-    });
-    return doc ? doc.toJSON() : null;
+    }).lean();
+    return normalizeLeanDoc(doc);
   }
 
   async deleteProject(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Project.findOneAndDelete({ _id: id, ownerEmail: owner });
+    const doc = await Project.findOneAndDelete({ _id: id, ownerEmail: owner }).lean();
     if (!doc) return null;
     await Promise.all([
       Task.deleteMany({ projectId: id, ownerEmail: owner }),
       Expense.deleteMany({ projectId: id, ownerEmail: owner })
     ]);
-    return doc.toJSON();
+    return normalizeLeanDoc(doc);
   }
 
-  // ---- Tasks (Strictly scoped by ownerEmail) ----
+  // ---- Tasks (Strictly scoped by ownerEmail + fast .lean()) ----
   async listTasks(ownerEmail, projectId = null) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
@@ -252,15 +266,15 @@ class MongoAdapter {
       if (!isValidObjectId(projectId)) return [];
       filter.projectId = projectId;
     }
-    const docs = await Task.find(filter).sort({ createdAt: 1 });
-    return docs.map((d) => d.toJSON());
+    const docs = await Task.find(filter).sort({ createdAt: 1 }).lean();
+    return docs.map(normalizeLeanDoc);
   }
 
   async getTaskById(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Task.findOne({ _id: id, ownerEmail: owner });
-    return doc ? doc.toJSON() : null;
+    const doc = await Task.findOne({ _id: id, ownerEmail: owner }).lean();
+    return normalizeLeanDoc(doc);
   }
 
   async createTask(payload, ownerEmail) {
@@ -296,22 +310,22 @@ class MongoAdapter {
     const doc = await Task.findOneAndUpdate({ _id: id, ownerEmail: owner }, clean, {
       new: true,
       runValidators: true
-    });
+    }).lean();
     if (!doc) return null;
     await this._touchProject(doc.projectId, owner);
-    return doc.toJSON();
+    return normalizeLeanDoc(doc);
   }
 
   async deleteTask(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Task.findOneAndDelete({ _id: id, ownerEmail: owner });
+    const doc = await Task.findOneAndDelete({ _id: id, ownerEmail: owner }).lean();
     if (!doc) return null;
     await this._touchProject(doc.projectId, owner);
-    return doc.toJSON();
+    return normalizeLeanDoc(doc);
   }
 
-  // ---- Expenses (Strictly scoped by ownerEmail) ----
+  // ---- Expenses (Strictly scoped by ownerEmail + fast .lean()) ----
   async listExpenses(ownerEmail, projectId = null) {
     const owner = normalizeEmail(ownerEmail);
     if (!owner) return [];
@@ -320,15 +334,15 @@ class MongoAdapter {
       if (!isValidObjectId(projectId)) return [];
       filter.projectId = projectId;
     }
-    const docs = await Expense.find(filter).sort({ date: -1, createdAt: -1 });
-    return docs.map((d) => d.toJSON());
+    const docs = await Expense.find(filter).sort({ date: -1, createdAt: -1 }).lean();
+    return docs.map(normalizeLeanDoc);
   }
 
   async getExpenseById(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Expense.findOne({ _id: id, ownerEmail: owner });
-    return doc ? doc.toJSON() : null;
+    const doc = await Expense.findOne({ _id: id, ownerEmail: owner }).lean();
+    return normalizeLeanDoc(doc);
   }
 
   async createExpense(payload, ownerEmail) {
@@ -354,7 +368,7 @@ class MongoAdapter {
   async updateExpense(id, updates, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const existing = await Expense.findOne({ _id: id, ownerEmail: owner });
+    const existing = await Expense.findOne({ _id: id, ownerEmail: owner }).lean();
     if (!existing) return null;
 
     const clean = { ...updates };
@@ -373,21 +387,21 @@ class MongoAdapter {
     const doc = await Expense.findOneAndUpdate({ _id: id, ownerEmail: owner }, clean, {
       new: true,
       runValidators: true
-    });
+    }).lean();
     await this._touchProject(existing.projectId, owner);
     if (clean.projectId && String(clean.projectId) !== String(existing.projectId)) {
       await this._touchProject(clean.projectId, owner);
     }
-    return doc ? doc.toJSON() : null;
+    return normalizeLeanDoc(doc);
   }
 
   async deleteExpense(id, ownerEmail) {
     const owner = normalizeEmail(ownerEmail);
     if (!isValidObjectId(id) || !owner) return null;
-    const doc = await Expense.findOneAndDelete({ _id: id, ownerEmail: owner });
+    const doc = await Expense.findOneAndDelete({ _id: id, ownerEmail: owner }).lean();
     if (!doc) return null;
     await this._touchProject(doc.projectId, owner);
-    return doc.toJSON();
+    return normalizeLeanDoc(doc);
   }
 }
 
