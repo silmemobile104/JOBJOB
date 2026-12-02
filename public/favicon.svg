@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0F172A"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="#334155" stroke-width="2"/>
+  <!-- Minimal JJ monogram -->
+  <path d="M23 19V36C23 40.4183 19.4183 44 15 44H13" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 19V36C40 40.4183 36.4183 44 32 44H30" stroke="#4F46E5" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Emerald status dot & micro check accent -->
+  <circle cx="49" cy="21" r="5" fill="#10B981"/>
+  <path d="M44 42L47.5 45.5L54 38.5" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

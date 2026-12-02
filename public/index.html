@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="th" class="antialiased">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>JOBJOB — ศูนย์ควบคุมโปรเจกต์และงบประมาณ</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Pre-paint theme initialization to prevent flash -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('jobjob_theme');
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Google Fonts: Plus Jakarta Sans (brand/numbers) + IBM Plex Sans Thai (Thai UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Compiled Tailwind CSS -->
+  <link rel="stylesheet" href="/css/tailwind.css" />
+</head>
+<body class="min-h-screen bg-[#F8FAFC] text-slate-900 dark:bg-[#0F172A] dark:text-slate-100">
+
+  <!-- ===================== INITIAL BOOT LOADER ===================== -->
+  <div id="boot-loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A]">
+    <div class="flex items-center gap-2.5">
+      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 shadow-sm dark:bg-slate-800 dark:ring-1 dark:ring-slate-700">
+        <svg class="h-6 w-6" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M23 18V38C23 42.4183 19.4183 46 15 46H13" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M44 18V38C44 42.4183 40.4183 46 36 46H34" class="stroke-[#818CF8] dark:stroke-[#10B981]" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="50" cy="16" r="5.5" fill="#10B981"/>
+        </svg>
+      </span>
+      <span class="font-brand flex items-center text-2xl font-extrabold tracking-tight">
+        <span class="text-slate-900 dark:text-white">JOB</span>
+        <span class="mx-1 inline-block h-2 w-2 rounded-full bg-[#10B981]"></span>
+        <span class="text-[#4F46E5] dark:text-[#10B981]">JOB</span>
+      </span>
+    </div>
+    <p class="mt-3 text-xs font-medium text-slate-400">กำลังตรวจสอบสถานะการเข้าสู่ระบบ...</p>
+  </div>
+
+  <!-- ===================== GOOGLE LOGIN SCREEN ===================== -->
+  <div id="auth-screen" class="hidden min-h-[100dvh] flex-col items-center justify-center px-4 py-8 safe-bottom">
+    <!-- Top Theme Switcher on Auth Screen -->
+    <div class="fixed right-4 top-4 z-10 sm:right-6 sm:top-6">
+      <button
+        id="auth-theme-toggle-btn"
+        type="button"
+        class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-600 shadow-sm transition hover:bg-slate-100 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-300 dark:hover:bg-slate-700"
+        title="สลับโหมดสว่าง / โหมดมืด"
+        aria-label="สลับโหมดสี"
+      >
+        <i data-lucide="moon" class="h-4 w-4 dark:hidden"></i>
+        <i data-lucide="sun" class="hidden h-4 w-4 text-amber-400 dark:block"></i>
+      </button>
+    </div>
+
+    <div class="mx-auto w-full max-w-md">
+      <!-- Brand Header -->
+      <div class="mb-7 flex flex-col items-center text-center">
+        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 shadow-md dark:bg-slate-800 dark:ring-1 dark:ring-slate-700">
+          <svg class="h-9 w-9" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M23 18V38C23 42.4183 19.4183 46 15 46H13" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M44 18V38C44 42.4183 40.4183 46 36 46H34" class="stroke-[#818CF8] dark:stroke-[#10B981]" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50" cy="16" r="5.5" fill="#10B981"/>
+            <path d="M47.4 16.1L49.2 17.9L52.8 14.3" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <h1 class="font-brand mt-4 flex items-center text-3xl font-extrabold tracking-tight">
+          <span class="text-slate-900 dark:text-white">JOB</span>
+          <span class="mx-1.5 inline-block h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_10px_rgba(16,185,129,0.75)]"></span>
+          <span class="text-[#4F46E5] dark:text-[#10B981]">JOB</span>
+        </h1>
+        <p class="mt-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
+          ศูนย์ควบคุมโปรเจกต์และงบประมาณส่วนตัว
+        </p>
+      </div>
+
+      <!-- Auth Card -->
+      <div class="surface-card rounded-2xl p-6 shadow-xl sm:p-7">
+        <div class="text-center">
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">เข้าสู่ระบบด้วยบัญชี Google</h2>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            โปรเจกต์ งานย่อย และบันทึกค่าใช้จ่ายทั้งหมดจะถูกแยกเก็บอย่างปลอดภัย<br class="hidden sm:inline" />
+            และแสดงเฉพาะข้อมูลที่สร้างด้วยอีเมลที่คุณล็อกอินเท่านั้น
+          </p>
+        </div>
+
+        <!-- Error Banner -->
+        <div id="auth-error-banner" class="mt-4 hidden flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0"></i>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <!-- Case 1: Full Google OAuth 2.0 Redirect Button -->
+        <a
+          id="google-oauth-btn"
+          href="/auth/google"
+          class="mt-6 hidden w-full items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 hover:shadow dark:border-[#334155] dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+            <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>เข้าสู่ระบบด้วย Google</span>
+        </a>
+
+        <!-- Case 2: Google Identity Services (when only GOOGLE_CLIENT_ID is configured) -->
+        <div id="google-gis-wrap" class="mt-6 hidden flex flex-col items-center">
+          <div id="google-gis-btn-container"></div>
+        </div>
+
+        <!-- Case 3: Setup Guide when Google OAuth keys are not yet in .env -->
+        <div id="google-setup-notice" class="mt-5 hidden space-y-3">
+          <button
+            type="button"
+            disabled
+            class="flex w-full cursor-not-allowed items-center justify-center gap-3 rounded-xl border border-[#E2E8F0] bg-slate-100 px-4 py-3 text-sm font-bold text-slate-400 dark:border-[#334155] dark:bg-slate-800/60 dark:text-slate-500"
+          >
+            <svg class="h-5 w-5 opacity-60" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+              <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+            <span>เข้าสู่ระบบด้วย Google (รอตั้งค่า .env)</span>
+          </button>
+
+          <div class="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <p class="font-bold">วิธีเปิดใช้งาน Google Login จริง:</p>
+            <ol class="mt-1.5 list-decimal space-y-1 pl-4 leading-relaxed">
+              <li>สร้าง OAuth 2.0 Client ID ใน Google Cloud Console</li>
+              <li>เพิ่ม Authorized redirect URI: <code id="google-callback-hint" class="rounded bg-amber-100 px-1 py-0.5 font-mono text-[11px] dark:bg-amber-500/20">http://localhost:3000/auth/google/callback</code></li>
+              <li>ใส่ <code class="font-mono font-bold">GOOGLE_CLIENT_ID</code> และ <code class="font-mono font-bold">GOOGLE_CLIENT_SECRET</code> ในไฟล์ <code class="font-mono">.env</code> แล้วรีสตาร์ตเซิร์ฟเวอร์</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Dev-Only Multi-Email Tester (auto-hidden & blocked by server once GOOGLE_CLIENT_ID is set) -->
+        <div id="dev-login-section" class="mt-5 hidden border-t border-[#E2E8F0] pt-5 dark:border-[#334155]">
+          <div class="mb-3 flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">โหมดทดสอบแยกข้อมูลตามอีเมล (Dev)</span>
+            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">ปิดอัตโนมัติเมื่อใส่ Google Key</span>
+          </div>
+
+          <form id="dev-login-form" class="space-y-2.5">
+            <input
+              id="dev-login-email"
+              type="email"
+              required
+              placeholder="กรอกอีเมลเพื่อทดสอบ เช่น somchai@gmail.com"
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            />
+            <button
+              id="dev-login-submit-btn"
+              type="submit"
+              class="btn-primary-accent flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm"
+            >
+              <i data-lucide="log-in" class="h-4 w-4"></i>
+              <span>เข้าสู่ระบบด้วยอีเมลนี้</span>
+            </button>
+          </form>
+
+          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">ลองด่วน:</span>
+            <button
+              type="button"
+              data-quick-dev-email="somchai@gmail.com"
+              data-quick-dev-name="สมชาย ใจดี"
+              class="rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[#4F46E5] hover:text-[#4F46E5] dark:border-[#334155] dark:bg-slate-800 dark:text-slate-300 dark:hover:border-[#10B981] dark:hover:text-[#10B981]"
+            >
+              somchai@gmail.com
+            </button>
+            <button
+              type="button"
+              data-quick-dev-email="nattaya@gmail.com"
+              data-quick-dev-name="ณัฐยา ศรีสุข"
+              class="rounded-lg border border-[#E2E8F0] bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-[#4F46E5] hover:text-[#4F46E5] dark:border-[#334155] dark:bg-slate-800 dark:text-slate-300 dark:hover:border-[#10B981] dark:hover:text-[#10B981]"
+            >
+              nattaya@gmail.com
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-700/70">
+          <i data-lucide="shield-check" class="h-3.5 w-3.5 text-emerald-500"></i>
+          <span>ปลอดภัยด้วย HttpOnly Session และแยกข้อมูลระดับฐานข้อมูลตามอีเมล</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== AUTHENTICATED APP SHELL ===================== -->
+  <div id="app-shell" class="hidden">
+
+  <!-- ===================== STICKY TOP NAVIGATION BAR ===================== -->
+  <header class="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md dark:border-[#334155] dark:bg-[#0F172A]/95">
+    <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3.5 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
+
+      <!-- Left: Dual-Tone JOBJOB Brand Wordmark + Monogram -->
+      <button
+        id="brand-home-btn"
+        type="button"
+        class="group flex shrink-0 items-center gap-2 rounded-xl py-1 pr-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] dark:focus-visible:ring-[#10B981] sm:gap-2.5 sm:pr-2"
+        title="กลับสู่ภาพรวมทั้งหมด"
+      >
+        <span class="relative flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm transition-transform group-hover:scale-105 dark:bg-slate-800 dark:ring-1 dark:ring-slate-700 sm:h-9 sm:w-9">
+          <svg class="h-5 w-5 sm:h-6 sm:w-6" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M23 18V38C23 42.4183 19.4183 46 15 46H13" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M44 18V38C44 42.4183 40.4183 46 36 46H34" class="stroke-[#818CF8] dark:stroke-[#10B981]" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="50" cy="16" r="5.5" fill="#10B981"/>
+            <path d="M47.4 16.1L49.2 17.9L52.8 14.3" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="flex flex-col leading-none">
+          <span class="font-brand flex items-center text-lg font-extrabold tracking-tight sm:text-xl">
+            <span class="text-slate-900 dark:text-white">JOB</span>
+            <span class="mx-1 inline-block h-1.5 w-1.5 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.75)]"></span>
+            <span class="text-[#4F46E5] dark:text-[#10B981]">JOB</span>
+          </span>
+          <span class="hidden text-[10px] font-medium tracking-wide text-slate-400 dark:text-slate-400 sm:block">
+            ศูนย์ควบคุมโปรเจกต์และงบประมาณ
+          </span>
+        </span>
+      </button>
+
+      <!-- Center: Instant Search Bar (Desktop) -->
+      <div class="relative hidden max-w-md flex-1 md:block">
+        <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        <input
+          id="global-search-input"
+          type="search"
+          autocomplete="off"
+          placeholder="ค้นหาชื่อโปรเจกต์ หรือรายการค่าใช้จ่าย... (กด /)"
+          class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50/90 py-2 pl-10 pr-9 text-sm text-slate-800 placeholder-slate-400 transition focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-100 dark:placeholder-slate-400 dark:focus:border-[#10B981] dark:focus:ring-[#10B981]/25"
+        />
+        <button
+          id="clear-search-btn"
+          type="button"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+          aria-label="ล้างคำค้นหา"
+        >
+          <i data-lucide="x" class="h-3.5 w-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Right: Mobile Search Toggle + Theme Toggle + Desktop Quick Actions + Profile Menu -->
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <button
+          id="mobile-search-toggle-btn"
+          type="button"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-600 transition hover:bg-slate-100 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-300 dark:hover:bg-slate-700 md:hidden"
+          title="ค้นหา"
+          aria-label="เปิดช่องค้นหา"
+        >
+          <i data-lucide="search" class="h-4 w-4"></i>
+        </button>
+
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E2E8F0] bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white sm:h-9 sm:w-9"
+          title="สลับโหมดสว่าง / โหมดมืด"
+          aria-label="สลับโหมดสี"
+        >
+          <i data-lucide="moon" class="h-4 w-4 dark:hidden"></i>
+          <i data-lucide="sun" class="hidden h-4 w-4 text-amber-400 dark:block"></i>
+        </button>
+
+        <!-- Desktop/Tablet Primary Quick Actions (on <640px these move to the thumb-friendly Mobile Bottom Dock) -->
+        <button
+          id="nav-add-project-btn"
+          type="button"
+          class="hidden h-9 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-700/70 sm:inline-flex"
+        >
+          <i data-lucide="folder-plus" class="h-4 w-4 text-slate-500 dark:text-slate-400"></i>
+          <span>+ เพิ่มโปรเจกต์</span>
+        </button>
+
+        <button
+          id="nav-add-expense-btn"
+          type="button"
+          class="btn-primary-accent hidden h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold shadow-sm sm:inline-flex"
+        >
+          <i data-lucide="receipt" class="h-4 w-4"></i>
+          <span>+ บันทึกค่าใช้จ่าย</span>
+        </button>
+
+        <!-- Logged-in User Profile Menu -->
+        <div class="relative" id="user-menu-wrapper">
+          <button
+            id="user-menu-btn"
+            type="button"
+            class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white pl-1.5 pr-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-200 dark:hover:bg-slate-700 sm:h-9 sm:gap-2 sm:pr-2.5"
+            title="บัญชีที่เข้าสู่ระบบ"
+            aria-haspopup="true"
+          >
+            <span id="nav-user-avatar" class="flex shrink-0 items-center justify-center"></span>
+            <span id="nav-user-email" class="hidden max-w-[140px] truncate lg:inline"></span>
+            <i data-lucide="chevron-down" class="h-3.5 w-3.5 text-slate-400"></i>
+          </button>
+
+          <div
+            id="user-menu-dropdown"
+            class="surface-card absolute right-0 mt-2 hidden w-[min(17rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-2xl shadow-xl"
+          >
+            <div class="border-b border-[#E2E8F0] px-4 py-3 dark:border-[#334155]">
+              <p id="user-menu-name" class="truncate text-sm font-bold text-slate-900 dark:text-white"></p>
+              <p id="user-menu-email" class="truncate text-xs font-medium text-slate-500 dark:text-slate-400"></p>
+              <div class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                <span id="user-menu-provider">บัญชี Google</span>
+              </div>
+            </div>
+            <div class="p-1.5">
+              <button
+                id="menu-seed-demo-btn"
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 sm:py-2"
+              >
+                <i data-lucide="sparkles" class="h-4 w-4 text-[#4F46E5] dark:text-[#10B981]"></i>
+                <span>โหลดข้อมูลตัวอย่าง (เฉพาะบัญชีนี้)</span>
+              </button>
+              <button
+                id="menu-logout-btn"
+                type="button"
+                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 sm:py-2"
+              >
+                <i data-lucide="log-out" class="h-4 w-4"></i>
+                <span>ออกจากระบบ / เปลี่ยนบัญชี</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Mobile Search Drawer Bar (auto-expands when search icon tapped or query active) -->
+    <div id="mobile-search-bar" class="hidden border-t border-[#E2E8F0]/70 px-3.5 py-2.5 dark:border-[#334155]/70 md:hidden">
+      <div class="relative">
+        <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        <input
+          id="mobile-search-input"
+          type="search"
+          autocomplete="off"
+          placeholder="ค้นหาชื่อโปรเจกต์ หรือรายการค่าใช้จ่าย..."
+          class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 py-2.5 pl-10 pr-10 text-base text-slate-800 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-100 dark:focus:border-[#10B981]"
+        />
+        <button
+          id="mobile-clear-search-btn"
+          type="button"
+          class="hidden absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-600 dark:hover:bg-slate-700"
+          aria-label="ล้างคำค้นหา"
+        >
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN EXECUTIVE DASHBOARD ===================== -->
+  <main class="mx-auto max-w-7xl space-y-4 px-3.5 pb-28 pt-4 sm:space-y-6 sm:px-6 sm:pb-12 sm:pt-6 lg:px-8">
+
+    <!-- 1. KPI Summary Row (2x2 compact grid on mobile, 4-col on desktop) -->
+    <section aria-label="ตัวชี้วัดหลัก" class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <!-- KPI 1: Active Projects -->
+      <div class="surface-card rounded-2xl p-3.5 shadow-card transition hover:shadow-cardHover sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs sm:tracking-wider">
+              โปรเจกต์ที่กำลังทำ
+            </p>
+            <div class="mt-1.5 flex items-baseline gap-1.5 sm:mt-2 sm:gap-2">
+              <span id="kpi-active-count" class="tabular-nums text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                0
+              </span>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">โปรเจกต์</span>
+            </div>
+          </div>
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-emerald-500/15 dark:text-[#10B981] sm:h-10 sm:w-10">
+            <i data-lucide="briefcase" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+          </span>
+        </div>
+        <p id="kpi-active-subtitle" class="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:mt-3 sm:text-xs">
+          <span class="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500"></span>
+          <span class="truncate">เสร็จแล้ว 0 โปรเจกต์</span>
+        </p>
+      </div>
+
+      <!-- KPI 2: Blocked / Pending Tasks (Clickable Filter Trigger) -->
+      <button
+        id="kpi-blocked-card"
+        type="button"
+        class="surface-card group rounded-2xl p-3.5 text-left shadow-card transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-cardHover focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:scale-[0.985] dark:hover:border-red-500/60 sm:p-5"
+        title="คลิกเพื่อกรองเฉพาะโปรเจกต์ที่มีงานค้างหรือติดปัญหา"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs sm:tracking-wider">
+              งานค้าง / ติดปัญหา
+            </p>
+            <div class="mt-1.5 flex items-baseline gap-1.5 sm:mt-2 sm:gap-2">
+              <span id="kpi-blocked-count" class="tabular-nums text-2xl font-extrabold tracking-tight text-red-600 dark:text-red-400 sm:text-3xl">
+                0
+              </span>
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">รายการ</span>
+            </div>
+          </div>
+          <span id="kpi-blocked-icon-wrap" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 transition group-hover:scale-105 dark:bg-red-500/15 dark:text-red-400 sm:h-10 sm:w-10">
+            <i data-lucide="alert-triangle" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+          </span>
+        </div>
+        <p id="kpi-blocked-subtitle" class="mt-2.5 flex items-center justify-between gap-1 text-[11px] font-medium text-red-600/90 dark:text-red-400 sm:mt-3 sm:text-xs">
+          <span class="truncate">แตะเพื่อกรอง</span>
+          <i data-lucide="arrow-up-right" class="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+        </p>
+      </button>
+
+      <!-- KPI 3: Total Combined Active Budget -->
+      <div class="surface-card rounded-2xl p-3.5 shadow-card transition hover:shadow-cardHover sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs sm:tracking-wider">
+              งบประมาณรวม
+            </p>
+            <div class="mt-1.5 sm:mt-2">
+              <span id="kpi-total-budget" class="tabular-nums block truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[26px]">
+                ฿0
+              </span>
+            </div>
+          </div>
+          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-700/70 dark:text-slate-200 sm:h-10 sm:w-10">
+            <i data-lucide="wallet" class="h-4 w-4 sm:h-5 sm:w-5"></i>
+          </span>
+        </div>
+        <p id="kpi-budget-subtitle" class="tabular-nums mt-2.5 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:mt-3 sm:text-xs">
+          เฉพาะโปรเจกต์ที่กำลังทำ
+        </p>
+      </div>
+
+      <!-- KPI 4: Total Spent & Remaining + Progress Bar -->
+      <div class="surface-card rounded-2xl p-3.5 shadow-card transition hover:shadow-cardHover sm:p-5">
+        <div class="flex items-start justify-between gap-1.5 sm:gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs sm:tracking-wider">
+              ใช้จ่ายสะสม
+            </p>
+            <div class="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:gap-2">
+              <span id="kpi-total-spent" class="tabular-nums truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-[26px]">
+                ฿0
+              </span>
+              <span id="kpi-utilization-badge" class="tabular-nums rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:bg-emerald-500/15 dark:text-[#10B981] sm:px-2 sm:text-xs">
+                0%
+              </span>
+            </div>
+          </div>
+          <span class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 sm:flex">
+            <i data-lucide="pie-chart" class="h-5 w-5"></i>
+          </span>
+        </div>
+
+        <div class="mt-2.5 space-y-1 sm:mt-3 sm:space-y-1.5">
+          <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700/80 sm:h-2">
+            <div id="kpi-utilization-bar" class="progress-fill h-full rounded-full bg-[#4F46E5] dark:bg-[#10B981]" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-between gap-1 text-[11px] sm:text-xs">
+            <span class="text-slate-500 dark:text-slate-400">คงเหลือ</span>
+            <span id="kpi-total-remaining" class="tabular-nums truncate font-semibold text-emerald-600 dark:text-emerald-400">฿0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Action & Filter Bar (Horizontal swipe pills on mobile, full row on desktop) -->
+    <section
+      id="projects-section"
+      class="flex flex-col gap-2.5 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-card dark:border-[#334155] dark:bg-[#1E293B] sm:gap-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between"
+    >
+      <!-- Status Filter Pills (single-row horizontal swipe on mobile!) -->
+      <div id="status-filter-pills" class="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="กรองตามสถานะโปรเจกต์">
+        <button data-status="all" type="button" class="filter-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 sm:text-sm">
+          <span>ทั้งหมด</span>
+          <span data-count="all" class="tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold">0</span>
+        </button>
+        <button data-status="active" type="button" class="filter-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 sm:text-sm">
+          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          <span>กำลังทำ</span>
+          <span data-count="active" class="tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold">0</span>
+        </button>
+        <button data-status="blocked" type="button" class="filter-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 sm:text-sm">
+          <span class="h-2 w-2 rounded-full bg-red-500"></span>
+          <span>ค้าง/ติดปัญหา</span>
+          <span data-count="blocked" class="tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold">0</span>
+        </button>
+        <button data-status="on_hold" type="button" class="filter-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 sm:text-sm">
+          <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+          <span>พักไว้</span>
+          <span data-count="on_hold" class="tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold">0</span>
+        </button>
+        <button data-status="completed" type="button" class="filter-pill inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition sm:py-1.5 sm:text-sm">
+          <span class="h-2 w-2 rounded-full bg-teal-500"></span>
+          <span>เสร็จแล้ว</span>
+          <span data-count="completed" class="tabular-nums rounded-full px-1.5 py-0.5 text-[11px] font-bold">0</span>
+        </button>
+      </div>
+
+      <!-- Right Controls: Sort Dropdown + View Mode Toggle -->
+      <div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-700/60 sm:justify-end sm:gap-2.5 sm:border-0 sm:pt-0">
+        <!-- Sort Dropdown -->
+        <div class="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+          <label for="project-sort-select" class="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">เรียงตาม</label>
+          <select
+            id="project-sort-select"
+            class="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-slate-50 py-1.5 pl-2.5 pr-7 text-sm font-medium text-slate-700 transition focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#10B981] sm:flex-none sm:pl-3 sm:pr-8"
+          >
+            <option value="updated_desc">อัปเดตล่าสุด</option>
+            <option value="deadline_asc">เดดไลน์ใกล้สุด</option>
+            <option value="budget_desc">ใช้งบใกล้เต็ม (%)</option>
+            <option value="progress_asc">ความคืบหน้าน้อยสุด</option>
+          </select>
+        </div>
+
+        <!-- View Mode Toggle -->
+        <div class="inline-flex shrink-0 rounded-xl border border-[#E2E8F0] bg-slate-100/80 p-0.5 dark:border-[#334155] dark:bg-[#0F172A]">
+          <button
+            id="view-grid-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition sm:py-1"
+            title="มุมมองการ์ด"
+            aria-label="มุมมองการ์ด"
+          >
+            <i data-lucide="layout-grid" class="h-4 w-4 sm:h-3.5 sm:w-3.5"></i>
+            <span class="hidden sm:inline">การ์ด</span>
+          </button>
+          <button
+            id="view-table-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold transition sm:py-1"
+            title="มุมมองตาราง"
+            aria-label="มุมมองตาราง"
+          >
+            <i data-lucide="table-2" class="h-4 w-4 sm:h-3.5 sm:w-3.5"></i>
+            <span class="hidden sm:inline">ตาราง</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search Active Notice Banner -->
+    <div id="search-banner" class="hidden flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2.5 text-sm text-indigo-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+      <div class="flex items-center gap-2">
+        <i data-lucide="search" class="h-4 w-4"></i>
+        <span id="search-banner-text">กำลังแสดงผลการค้นหา</span>
+      </div>
+      <button id="reset-filters-btn" type="button" class="text-xs font-semibold underline underline-offset-2 hover:opacity-80">
+        แสดงทั้งหมด
+      </button>
+    </div>
+
+    <!-- 3. Project Overview Section (Card Grid OR Table View) -->
+    <section aria-label="รายการโปรเจกต์">
+      <!-- Card Grid Container -->
+      <div id="projects-grid-view" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+
+      <!-- Dense Table Container -->
+      <div id="projects-table-view" class="hidden overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-card dark:border-[#334155] dark:bg-[#1E293B]">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm dark:divide-[#334155]">
+            <thead class="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+              <tr>
+                <th class="px-4 py-3.5">โปรเจกต์</th>
+                <th class="px-4 py-3.5">สถานะ</th>
+                <th class="px-4 py-3.5">ความคืบหน้า</th>
+                <th class="px-4 py-3.5">งบประมาณ / ใช้ไป</th>
+                <th class="px-4 py-3.5">แจ้งเตือน / เดดไลน์</th>
+                <th class="px-4 py-3.5 text-right">รายละเอียด</th>
+              </tr>
+            </thead>
+            <tbody id="projects-table-body" class="divide-y divide-[#E2E8F0] dark:divide-[#334155]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="projects-empty-state" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-14 text-center dark:border-slate-700 dark:bg-[#1E293B]/60">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+          <i data-lucide="folder-search" class="h-6 w-6"></i>
+        </div>
+        <h3 id="empty-state-title" class="mt-3 text-base font-bold text-slate-800 dark:text-slate-100">ไม่พบโปรเจกต์ที่ตรงกับเงื่อนไข</h3>
+        <p id="empty-state-subtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400">ลองเปลี่ยนตัวกรองสถานะ ล้างคำค้นหา หรือสร้างโปรเจกต์ใหม่</p>
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <button id="empty-reset-btn" type="button" class="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200">
+            ล้างตัวกรอง
+          </button>
+          <button id="empty-seed-demo-btn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200">
+            <i data-lucide="sparkles" class="h-4 w-4 text-[#4F46E5] dark:text-[#10B981]"></i>
+            <span>โหลดข้อมูลตัวอย่าง 5 โปรเจกต์</span>
+          </button>
+          <button id="empty-add-project-btn" type="button" class="btn-primary-accent rounded-xl px-4 py-2 text-sm font-semibold">
+            + เพิ่มโปรเจกต์ใหม่
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Financial Snapshot Section (2 Columns below Projects) -->
+    <section aria-label="สรุปภาพรวมการเงิน" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+
+      <!-- Left: Expense Category Donut Chart -->
+      <div class="surface-card flex flex-col rounded-2xl p-5 shadow-card lg:col-span-5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">สัดส่วนค่าใช้จ่ายตามหมวดหมู่</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">ยอดเบิกจ่ายสะสมจากทุกโปรเจกต์</p>
+          </div>
+          <span id="chart-total-count" class="tabular-nums rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+            0 หมวดหมู่
+          </span>
+        </div>
+
+        <div class="mt-5 grid flex-1 grid-cols-1 items-center gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <!-- Donut Chart Canvas with Center Total -->
+          <div class="relative mx-auto flex h-52 w-52 items-center justify-center">
+            <canvas id="expense-donut-chart" aria-label="กราฟสัดส่วนค่าใช้จ่ายตามหมวดหมู่"></canvas>
+            <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="text-[11px] font-medium text-slate-400 dark:text-slate-400">รวมทั้งหมด</span>
+              <span id="donut-center-total" class="tabular-nums mt-0.5 text-base font-extrabold text-slate-900 dark:text-white">฿0</span>
+            </div>
+          </div>
+
+          <!-- Custom Clean Legend -->
+          <ul id="expense-chart-legend" class="space-y-2 text-sm"></ul>
+        </div>
+      </div>
+
+      <!-- Right: Recent Expenses Feed (Latest 5) -->
+      <div class="surface-card flex flex-col rounded-2xl p-5 shadow-card lg:col-span-7">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">รายการเบิกจ่ายล่าสุด</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">5 รายการล่าสุดจากทุกโปรเจกต์ · คลิกเพื่อเปิดดูในโปรเจกต์</p>
+          </div>
+          <button
+            id="recent-quick-expense-btn"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-xl border border-[#E2E8F0] bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+            <span>บันทึกเพิ่ม</span>
+          </button>
+        </div>
+
+        <div id="recent-expenses-list" class="mt-4 divide-y divide-[#E2E8F0] dark:divide-[#334155]"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== MOBILE STICKY BOTTOM ACTION DOCK (< 640px) ===================== -->
+  <nav
+    aria-label="เมนูลัดมือถือ"
+    class="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md dark:border-[#334155] dark:bg-[#0F172A]/95 sm:hidden"
+  >
+    <div class="mx-auto grid grid-cols-4 items-center gap-1 px-2 py-2">
+      <button
+        id="mobile-dock-home-btn"
+        type="button"
+        class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-600 active:bg-slate-100 dark:text-slate-300 dark:active:bg-slate-800"
+      >
+        <i data-lucide="layout-dashboard" class="h-5 w-5"></i>
+        <span>ภาพรวม</span>
+      </button>
+
+      <button
+        id="mobile-dock-blocked-btn"
+        type="button"
+        class="relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-600 active:bg-slate-100 dark:text-slate-300 dark:active:bg-slate-800"
+      >
+        <span class="relative">
+          <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+          <span id="mobile-dock-blocked-badge" class="tabular-nums absolute -right-2.5 -top-1 hidden min-w-[16px] rounded-full bg-red-500 px-1 text-center text-[9px] font-extrabold leading-4 text-white">0</span>
+        </span>
+        <span>ติดปัญหา</span>
+      </button>
+
+      <button
+        id="mobile-dock-project-btn"
+        type="button"
+        class="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-slate-600 active:bg-slate-100 dark:text-slate-300 dark:active:bg-slate-800"
+      >
+        <i data-lucide="folder-plus" class="h-5 w-5"></i>
+        <span>+ โปรเจกต์</span>
+      </button>
+
+      <button
+        id="mobile-fab-expense-btn"
+        type="button"
+        class="btn-primary-accent flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold shadow-sm"
+      >
+        <i data-lucide="plus-circle" class="h-5 w-5"></i>
+        <span>ค่าใช้จ่าย</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===================== PROJECT DETAIL SLIDE-OVER DRAWER ===================== -->
+  <div id="drawer-root" class="pointer-events-none fixed inset-0 z-40" aria-hidden="true">
+    <div
+      id="drawer-backdrop"
+      class="fixed inset-0 bg-slate-900/45 opacity-0 backdrop-blur-[2px] dark:bg-slate-950/70"
+    ></div>
+
+    <aside
+      id="drawer-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-project-name"
+      class="pointer-events-auto fixed inset-y-0 right-0 flex w-full translate-x-full flex-col border-l border-[#E2E8F0] bg-[#F8FAFC] shadow-drawer dark:border-[#334155] dark:bg-[#0F172A] lg:w-[65%] lg:max-w-4xl"
+    >
+      <!-- Sticky Drawer Header -->
+      <div class="shrink-0 border-b border-[#E2E8F0] bg-white px-4 pb-0 pt-3 dark:border-[#334155] dark:bg-[#1E293B] sm:px-6 sm:pt-4">
+        <!-- Mobile Compact Back Bar -->
+        <div class="mb-2 flex items-center justify-between sm:hidden">
+          <button
+            id="drawer-back-btn"
+            type="button"
+            class="-ml-2 inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-sm font-bold text-slate-700 active:bg-slate-100 dark:text-slate-200 dark:active:bg-slate-800"
+          >
+            <i data-lucide="chevron-left" class="h-5 w-5"></i>
+            <span>กลับ</span>
+          </button>
+          <span class="text-xs font-semibold text-slate-400">รายละเอียดโปรเจกต์</span>
+        </div>
+
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span id="drawer-project-category" class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/80 dark:text-slate-300 sm:text-xs">
+                หมวดหมู่
+              </span>
+              <span id="drawer-project-deadline" class="tabular-nums inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:text-xs"></span>
+            </div>
+            <h2 id="drawer-project-name" class="mt-1.5 text-base font-extrabold leading-snug text-slate-900 dark:text-white sm:text-xl">
+              ชื่อโปรเจกต์
+            </h2>
+            <p id="drawer-project-desc" class="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400 sm:line-clamp-none sm:text-sm"></p>
+          </div>
+
+          <button
+            id="drawer-close-btn"
+            type="button"
+            class="hidden rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200 sm:inline-flex"
+            aria-label="ปิดหน้าต่างรายละเอียด"
+          >
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+
+        <!-- Inline Status Switcher + Edit / Delete -->
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 sm:mt-3.5 sm:gap-2.5">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <label for="drawer-status-select" class="text-xs font-medium text-slate-500 dark:text-slate-400">สถานะ:</label>
+            <select
+              id="drawer-status-select"
+              class="rounded-xl border px-2.5 py-1.5 text-xs font-bold transition focus:outline-none focus:ring-2 sm:px-3"
+            >
+              <option value="active">กำลังทำ</option>
+              <option value="blocked">ค้าง/ติดปัญหา</option>
+              <option value="on_hold">พักไว้</option>
+              <option value="completed">เสร็จแล้ว</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button
+              id="drawer-edit-project-btn"
+              type="button"
+              class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#334155] dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:h-auto sm:py-1.5"
+            >
+              <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+              <span class="hidden sm:inline">แก้ไขโปรเจกต์</span>
+              <span class="sm:hidden">แก้ไข</span>
+            </button>
+            <button
+              id="drawer-delete-project-btn"
+              type="button"
+              class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-semibold text-red-600 transition hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/20 sm:h-auto sm:py-1.5"
+            >
+              <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+              <span>ลบ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Drawer Tabs (Equal 50/50 split on mobile, natural flex on desktop) -->
+        <div class="mt-3 grid grid-cols-2 gap-1 border-t border-[#E2E8F0]/70 pt-1 dark:border-[#334155]/70 sm:mt-4 sm:flex" role="tablist">
+          <button
+            id="drawer-tab-tasks"
+            data-tab="tasks"
+            type="button"
+            class="drawer-tab-btn relative inline-flex items-center justify-center gap-1.5 px-2 py-3 text-xs font-bold transition sm:justify-start sm:gap-2 sm:px-4 sm:text-sm"
+          >
+            <i data-lucide="check-square" class="h-4 w-4 shrink-0"></i>
+            <span class="hidden sm:inline">งานและความคืบหน้า</span>
+            <span class="sm:hidden">งาน</span>
+            <span id="drawer-tab-tasks-badge" class="tabular-nums rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:px-2 sm:text-xs">0/0</span>
+          </button>
+          <button
+            id="drawer-tab-budget"
+            data-tab="budget"
+            type="button"
+            class="drawer-tab-btn relative inline-flex items-center justify-center gap-1.5 px-2 py-3 text-xs font-bold transition sm:justify-start sm:gap-2 sm:px-4 sm:text-sm"
+          >
+            <i data-lucide="banknote" class="h-4 w-4 shrink-0"></i>
+            <span class="hidden sm:inline">งบประมาณและค่าใช้จ่าย</span>
+            <span class="sm:hidden">งบประมาณ</span>
+            <span id="drawer-tab-budget-badge" class="tabular-nums rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:px-2 sm:text-xs">0%</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Drawer Body -->
+      <div class="safe-bottom-sheet flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+        <!-- TAB 1: Tasks & Milestones -->
+        <div id="drawer-panel-tasks" class="space-y-4 sm:space-y-5">
+          <!-- Task Progress Bar -->
+          <div class="surface-card rounded-2xl p-3.5 sm:p-4">
+            <div class="flex items-center justify-between gap-2 text-xs sm:text-sm">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">ความคืบหน้าภาพรวมของงาน</span>
+              <span id="drawer-progress-label" class="tabular-nums font-bold text-slate-900 dark:text-white">0% (0/0 งาน)</span>
+            </div>
+            <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700 sm:mt-2.5">
+              <div id="drawer-progress-bar" class="progress-fill h-full rounded-full bg-[#4F46E5] dark:bg-[#10B981]" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Quick Inline Task Add Form -->
+          <form id="quick-task-form" class="surface-card rounded-2xl p-3 shadow-sm sm:p-3.5">
+            <div class="flex flex-col gap-2.5 sm:flex-row">
+              <input
+                id="quick-task-title"
+                type="text"
+                required
+                placeholder="เพิ่มงานย่อยใหม่... (กด Enter เพื่อบันทึก)"
+                class="flex-1 rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+              />
+              <div class="flex gap-2">
+                <select
+                  id="quick-task-status"
+                  class="flex-1 rounded-xl border border-[#E2E8F0] bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-200 dark:focus:border-[#10B981] sm:flex-none"
+                  aria-label="สถานะงานเริ่มต้น"
+                >
+                  <option value="in_progress">กำลังทำ</option>
+                  <option value="blocked">ติดปัญหา</option>
+                </select>
+                <button
+                  type="submit"
+                  class="btn-primary-accent inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold"
+                >
+                  <i data-lucide="plus" class="h-4 w-4"></i>
+                  <span>เพิ่มงาน</span>
+                </button>
+              </div>
+            </div>
+            <div id="quick-task-note-wrap" class="mt-2.5 hidden">
+              <input
+                id="quick-task-note"
+                type="text"
+                placeholder="ระบุสาเหตุที่ติดปัญหา / สิ่งที่รออยู่ (ไม่บังคับ)..."
+                class="w-full rounded-xl border border-amber-300 bg-amber-50/60 px-3.5 py-2 text-xs text-slate-800 placeholder-amber-700/60 focus:border-amber-500 focus:outline-none dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100 dark:placeholder-amber-300/60"
+              />
+            </div>
+          </form>
+
+          <!-- Auto-grouped Task Sections -->
+          <div id="drawer-tasks-container" class="space-y-4"></div>
+        </div>
+
+        <!-- TAB 2: Budget & Expenses -->
+        <div id="drawer-panel-budget" class="hidden space-y-4 sm:space-y-5">
+          <!-- Top 3 Mini-Summary Cards (Always side-by-side 3-col even on mobile!) -->
+          <div class="grid grid-cols-3 gap-2 sm:gap-3">
+            <div class="surface-card rounded-2xl p-3 sm:p-4">
+              <p class="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">งบตั้งต้น</p>
+              <p id="drawer-budget-initial" class="tabular-nums mt-1 truncate text-sm font-extrabold text-slate-900 dark:text-white sm:mt-1.5 sm:text-xl">฿0</p>
+            </div>
+            <div class="surface-card rounded-2xl p-3 sm:p-4">
+              <div class="flex items-center justify-between gap-1">
+                <p class="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">ใช้ไป</p>
+                <span id="drawer-budget-percent" class="tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:px-2 sm:text-xs">0%</span>
+              </div>
+              <p id="drawer-budget-spent" class="tabular-nums mt-1 truncate text-sm font-extrabold text-slate-900 dark:text-white sm:mt-1.5 sm:text-xl">฿0</p>
+            </div>
+            <div class="surface-card rounded-2xl p-3 sm:p-4">
+              <p id="drawer-budget-remaining-label" class="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">คงเหลือ</p>
+              <p id="drawer-budget-remaining" class="tabular-nums mt-1 truncate text-sm font-extrabold text-emerald-600 dark:text-emerald-400 sm:mt-1.5 sm:text-xl">฿0</p>
+            </div>
+          </div>
+
+          <!-- Budget Progress Bar + Quick Add Expense -->
+          <div class="surface-card flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div class="flex-1">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span>อัตราการใช้งบประมาณ</span>
+                <span id="drawer-budget-status-text" class="font-semibold">ปกติ</span>
+              </div>
+              <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                <div id="drawer-budget-bar" class="progress-fill h-full rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+            <button
+              id="drawer-add-expense-btn"
+              type="button"
+              class="btn-primary-accent inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-semibold shadow-sm sm:w-auto sm:py-2.5"
+            >
+              <i data-lucide="plus" class="h-4 w-4"></i>
+              <span>+ เพิ่มค่าใช้จ่ายโปรเจกต์นี้</span>
+            </button>
+          </div>
+
+          <!-- Full Expense Log (Mobile Stacked Cards + Desktop Table) -->
+          <div class="surface-card overflow-hidden rounded-2xl">
+            <div class="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-3 dark:border-[#334155]">
+              <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">ประวัติการเบิกจ่ายทั้งหมด</h3>
+              <span id="drawer-expense-count" class="tabular-nums text-xs font-medium text-slate-500 dark:text-slate-400">0 รายการ</span>
+            </div>
+
+            <!-- Mobile Card List (< 640px) -->
+            <div id="drawer-expenses-mobile-list" class="divide-y divide-[#E2E8F0] dark:divide-[#334155] sm:hidden"></div>
+
+            <!-- Desktop Table (>= 640px) -->
+            <div class="hidden overflow-x-auto sm:block">
+              <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm dark:divide-[#334155]">
+                <thead class="bg-slate-50/90 text-xs font-semibold text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                  <tr>
+                    <th class="px-4 py-3">วันที่</th>
+                    <th class="px-4 py-3">รายการ (ใช้กับอะไร)</th>
+                    <th class="px-4 py-3">หมวดหมู่</th>
+                    <th class="px-4 py-3 text-right">จำนวนเงิน</th>
+                    <th class="px-4 py-3 text-center">สลิป</th>
+                    <th class="px-4 py-3 text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="drawer-expenses-tbody" class="divide-y divide-[#E2E8F0] dark:divide-[#334155]"></tbody>
+              </table>
+            </div>
+            <div id="drawer-expenses-empty" class="hidden px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              ยังไม่มีรายการค่าใช้จ่ายในโปรเจกต์นี้ กดปุ่ม "+ เพิ่มค่าใช้จ่ายโปรเจกต์นี้" เพื่อเริ่มบันทึก
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================== MODAL 1: QUICK EXPENSE ENTRY (< 5 SEC, Bottom Sheet on Mobile) ===================== -->
+  <div id="expense-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/55 p-0 backdrop-blur-[2px] dark:bg-slate-950/75 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
+    <div class="modal-dialog surface-card flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-2xl">
+      <div class="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden"></div>
+      <div class="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5 dark:border-[#334155] sm:py-4">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-emerald-500/15 dark:text-[#10B981]">
+            <i data-lucide="receipt" class="h-5 w-5"></i>
+          </span>
+          <div>
+            <h3 id="expense-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">บันทึกค่าใช้จ่ายด่วน</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">กรอก 4 ช่องหลักแล้วบันทึกทันทีภายใน 5 วินาที</p>
+          </div>
+        </div>
+        <button data-close-modal="expense-modal" type="button" class="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200" aria-label="ปิด">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <form id="expense-form" class="safe-bottom-sheet flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+        <input id="expense-id" type="hidden" />
+
+        <!-- Field 1: Project -->
+        <div>
+          <label for="expense-project" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            เลือกโปรเจกต์ <span class="text-red-500">*</span>
+          </label>
+          <select
+            id="expense-project"
+            required
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          ></select>
+        </div>
+
+        <!-- Field 2: Title -->
+        <div>
+          <label for="expense-title" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            รายการที่ใช้จ่าย (ใช้กับอะไร) <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="expense-title"
+            type="text"
+            required
+            placeholder="เช่น ค่าโฆษณา Facebook Ads, ค่าจ้างช่างติดตั้ง, ซื้ออุปกรณ์..."
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          />
+        </div>
+
+        <!-- Fields 3 & 4: Category + Amount -->
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label for="expense-category" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              หมวดหมู่ <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="expense-category"
+              required
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            >
+              <option value="อุปกรณ์/ฮาร์ดแวร์">อุปกรณ์/ฮาร์ดแวร์</option>
+              <option value="ค่าจ้าง/บริการ">ค่าจ้าง/บริการ</option>
+              <option value="ซอฟต์แวร์/ระบบ">ซอฟต์แวร์/ระบบ</option>
+              <option value="ค่าเดินทาง/ขนส่ง">ค่าเดินทาง/ขนส่ง</option>
+              <option value="การตลาด">การตลาด</option>
+              <option value="อื่นๆ">อื่นๆ</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="expense-amount" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              จำนวนเงิน (บาท) <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">฿</span>
+              <input
+                id="expense-amount"
+                type="number"
+                inputmode="decimal"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="0.00"
+                class="tabular-nums w-full rounded-xl border border-[#E2E8F0] bg-slate-50 py-2.5 pl-8 pr-3.5 text-right text-base font-bold text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Optional Fields -->
+        <div class="rounded-xl border border-[#E2E8F0] bg-slate-50/70 dark:border-[#334155] dark:bg-[#0F172A]/60">
+          <button
+            id="expense-optional-toggle"
+            type="button"
+            class="flex w-full items-center justify-between px-3.5 py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white sm:py-2.5"
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="h-3.5 w-3.5"></i>
+              <span>ข้อมูลเพิ่มเติม (วันที่, หมายเหตุ, แนบสลิป)</span>
+            </span>
+            <i id="expense-optional-chevron" data-lucide="chevron-down" class="h-4 w-4 transition-transform"></i>
+          </button>
+
+          <div id="expense-optional-fields" class="hidden space-y-3 border-t border-[#E2E8F0] px-3.5 py-3.5 dark:border-[#334155]">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label for="expense-date" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">วันที่ใช้จ่าย</label>
+                <input
+                  id="expense-date"
+                  type="date"
+                  class="tabular-nums w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-100 dark:focus:border-[#10B981]"
+                />
+              </div>
+              <div>
+                <label for="expense-receipt-url" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">ลิงก์รูปสลิป/ใบเสร็จ</label>
+                <input
+                  id="expense-receipt-url"
+                  type="url"
+                  placeholder="https://..."
+                  class="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-100 dark:focus:border-[#10B981]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="expense-receipt-file" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">หรืออัปโหลดไฟล์สลิป (JPG, PNG, WEBP, PDF ไม่เกิน 5MB)</label>
+              <input
+                id="expense-receipt-file"
+                type="file"
+                accept="image/*,.pdf"
+                class="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#4F46E5] hover:file:bg-indigo-100 dark:text-slate-400 dark:file:bg-emerald-500/15 dark:file:text-[#10B981]"
+              />
+              <p id="expense-existing-receipt" class="mt-1 hidden text-xs text-emerald-600 dark:text-emerald-400"></p>
+            </div>
+
+            <div>
+              <label for="expense-note" class="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">หมายเหตุ</label>
+              <input
+                id="expense-note"
+                type="text"
+                placeholder="เช่น เลขที่ใบเสร็จ ชื่อร้านค้า หรือรายละเอียดเพิ่มเติม"
+                class="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#1E293B] dark:text-slate-100 dark:focus:border-[#10B981]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:items-center sm:justify-end">
+          <button data-close-modal="expense-modal" type="button" class="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#334155] dark:text-slate-300 dark:hover:bg-slate-800 sm:py-2.5">
+            ยกเลิก
+          </button>
+          <button id="expense-submit-btn" type="submit" class="btn-primary-accent inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-sm sm:py-2.5">
+            <i data-lucide="check" class="h-4 w-4"></i>
+            <span>บันทึกค่าใช้จ่าย</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL 2: CREATE / EDIT PROJECT (Bottom Sheet on Mobile) ===================== -->
+  <div id="project-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/55 p-0 backdrop-blur-[2px] dark:bg-slate-950/75 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+    <div class="modal-dialog surface-card flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-2xl">
+      <div class="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden"></div>
+      <div class="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5 dark:border-[#334155] sm:py-4">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5] dark:bg-emerald-500/15 dark:text-[#10B981]">
+            <i data-lucide="folder-kanban" class="h-5 w-5"></i>
+          </span>
+          <h3 id="project-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">เพิ่มโปรเจกต์ใหม่</h3>
+        </div>
+        <button data-close-modal="project-modal" type="button" class="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200" aria-label="ปิด">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <form id="project-form" class="safe-bottom-sheet flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+        <input id="project-id" type="hidden" />
+
+        <div>
+          <label for="project-name" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+            ชื่อโปรเจกต์ <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="project-name"
+            type="text"
+            required
+            placeholder="เช่น ปรับโฉมร้านค้าออนไลน์, แคมเปญปลายปี..."
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label for="project-category" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">หมวดหมู่โปรเจกต์</label>
+            <input
+              id="project-category"
+              type="text"
+              list="project-category-suggestions"
+              placeholder="เช่น พัฒนาซอฟต์แวร์"
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            />
+            <datalist id="project-category-suggestions">
+              <option value="พัฒนาซอฟต์แวร์"></option>
+              <option value="การตลาดและแบรนด์"></option>
+              <option value="โครงสร้างพื้นฐาน"></option>
+              <option value="ปฏิบัติการ"></option>
+              <option value="ออกแบบผลิตภัณฑ์"></option>
+              <option value="ทั่วไป"></option>
+            </datalist>
+          </div>
+
+          <div>
+            <label for="project-budget" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+              งบประมาณตั้งต้น (บาท) <span class="text-red-500">*</span>
+            </label>
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">฿</span>
+              <input
+                id="project-budget"
+                type="number"
+                inputmode="decimal"
+                step="1"
+                min="0"
+                required
+                placeholder="100000"
+                class="tabular-nums w-full rounded-xl border border-[#E2E8F0] bg-slate-50 py-2.5 pl-8 pr-3.5 text-right text-sm font-bold text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div>
+            <label for="project-deadline" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">วันครบกำหนด (เดดไลน์)</label>
+            <input
+              id="project-deadline"
+              type="date"
+              class="tabular-nums w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            />
+          </div>
+
+          <div>
+            <label for="project-status" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">สถานะ</label>
+            <select
+              id="project-status"
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            >
+              <option value="active">กำลังทำ</option>
+              <option value="blocked">ค้าง/ติดปัญหา</option>
+              <option value="on_hold">พักไว้</option>
+              <option value="completed">เสร็จแล้ว</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="project-description" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">รายละเอียดสั้นๆ</label>
+          <textarea
+            id="project-description"
+            rows="3"
+            placeholder="ขอบเขตงาน เป้าหมายหลัก หรือผู้รับผิดชอบ..."
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:items-center sm:justify-end">
+          <button data-close-modal="project-modal" type="button" class="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#334155] dark:text-slate-300 dark:hover:bg-slate-800 sm:py-2.5">
+            ยกเลิก
+          </button>
+          <button id="project-submit-btn" type="submit" class="btn-primary-accent inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-sm sm:py-2.5">
+            <i data-lucide="check" class="h-4 w-4"></i>
+            <span>บันทึกโปรเจกต์</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL 3: EDIT TASK (Bottom Sheet on Mobile) ===================== -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-900/55 p-0 backdrop-blur-[2px] dark:bg-slate-950/75 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div class="modal-dialog surface-card flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-2xl">
+      <div class="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden"></div>
+      <div class="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] px-5 py-3.5 dark:border-[#334155] sm:py-4">
+        <h3 id="task-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">แก้ไขรายละเอียดงาน</h3>
+        <button data-close-modal="task-modal" type="button" class="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200" aria-label="ปิด">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <form id="task-edit-form" class="safe-bottom-sheet flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+        <input id="edit-task-id" type="hidden" />
+        <div>
+          <label for="edit-task-title" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">ชื่องาน <span class="text-red-500">*</span></label>
+          <input
+            id="edit-task-title"
+            type="text"
+            required
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-task-status" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">สถานะงาน</label>
+            <select
+              id="edit-task-status"
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            >
+              <option value="blocked">ติดปัญหา / ค้างอยู่</option>
+              <option value="in_progress">กำลังทำ</option>
+              <option value="done">เสร็จแล้ว</option>
+            </select>
+          </div>
+          <div>
+            <label for="edit-task-priority" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">ความสำคัญ</label>
+            <select
+              id="edit-task-priority"
+              class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+            >
+              <option value="high">สูง (ด่วน)</option>
+              <option value="medium">ปานกลาง</option>
+              <option value="low">ต่ำ</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-task-duedate" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">กำหนดส่ง (ไม่บังคับ)</label>
+          <input
+            id="edit-task-duedate"
+            type="date"
+            class="tabular-nums w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#4F46E5] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          />
+        </div>
+
+        <div>
+          <label for="edit-task-note" class="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">หมายเหตุ / สาเหตุที่ติดปัญหา</label>
+          <textarea
+            id="edit-task-note"
+            rows="3"
+            placeholder="เช่น รอฝ่ายบัญชีอนุมัติ, รอของจากซัพพลายเออร์..."
+            class="w-full rounded-xl border border-[#E2E8F0] bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-white dark:focus:border-[#10B981]"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:items-center sm:justify-end">
+          <button data-close-modal="task-modal" type="button" class="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#334155] dark:text-slate-300 dark:hover:bg-slate-800 sm:py-2">
+            ยกเลิก
+          </button>
+          <button type="submit" class="btn-primary-accent rounded-xl px-5 py-3 text-sm font-bold sm:py-2">
+            บันทึกการแก้ไข
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL 4: CONFIRMATION DIALOG ===================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-end justify-center bg-slate-900/55 p-0 backdrop-blur-[2px] dark:bg-slate-950/75 sm:items-center sm:p-4" role="alertdialog" aria-modal="true">
+    <div class="modal-dialog surface-card safe-bottom-sheet w-full max-w-sm rounded-t-3xl p-6 shadow-2xl sm:rounded-2xl">
+      <div class="flex items-start gap-3.5">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+          <i data-lucide="alert-octagon" class="h-5 w-5"></i>
+        </span>
+        <div>
+          <h3 id="confirm-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">ยืนยันการลบข้อมูล</h3>
+          <p id="confirm-modal-message" class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300"></p>
+        </div>
+      </div>
+      <div class="mt-6 grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:justify-end">
+        <button id="confirm-cancel-btn" type="button" class="rounded-xl border border-[#E2E8F0] px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#334155] dark:text-slate-300 dark:hover:bg-slate-800 sm:py-2">
+          ยกเลิก
+        </button>
+        <button id="confirm-ok-btn" type="button" class="rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-700 sm:py-2">
+          ยืนยันการลบ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL 5: RECEIPT PREVIEW LIGHTBOX ===================== -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true">
+    <div class="modal-dialog surface-card flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-2xl">
+      <div class="flex shrink-0 items-center justify-between border-b border-[#E2E8F0] px-4 py-3.5 dark:border-[#334155] sm:px-5">
+        <h3 id="receipt-modal-title" class="truncate pr-2 text-sm font-bold text-slate-900 dark:text-white">สลิป / ใบเสร็จรับเงิน</h3>
+        <div class="flex shrink-0 items-center gap-2">
+          <a id="receipt-open-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#334155] dark:text-slate-300 dark:hover:bg-slate-800">
+            <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+            <span>เปิดแท็บใหม่</span>
+          </a>
+          <button data-close-modal="receipt-modal" type="button" class="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="ปิด">
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="receipt-preview-body" class="safe-bottom-sheet flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-4 dark:bg-slate-900"></div>
+    </div>
+  </div>
+
+  </div><!-- /#app-shell -->
+
+  <!-- ===================== TOAST NOTIFICATION CONTAINER ===================== -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-24 left-1/2 z-[70] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4 sm:bottom-5 sm:left-auto sm:right-5 sm:translate-x-0 sm:px-0"></div>
+
+  <!-- Local Vendor UMD Scripts (work seamlessly both online and offline) -->
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/chart.umd.js"></script>
+
+  <!-- Modular ES6 Frontend Entrypoint -->
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

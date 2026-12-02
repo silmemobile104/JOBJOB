@@ -1,0 +1,241 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-page: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --accent-primary: #4F46E5;
+    --accent-primary-hover: #4338CA;
+  }
+
+  html.dark {
+    --bg-page: #0F172A;
+    --bg-surface: #1E293B;
+    --border-subtle: #334155;
+    --accent-primary: #10B981;
+    --accent-primary-hover: #059669;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--bg-page);
+    color: #0F172A;
+    overflow-x: clip;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: var(--bg-page);
+    color: #F8FAFC;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form fields under 16px */
+  @media (max-width: 639px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='file']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .surface-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .btn-primary-accent {
+    background-color: var(--accent-primary);
+    color: #FFFFFF;
+    transition: background-color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+  }
+  .btn-primary-accent:hover {
+    background-color: var(--accent-primary-hover);
+  }
+  .btn-primary-accent:active {
+    transform: scale(0.975);
+  }
+  html.dark .btn-primary-accent {
+    color: #022C22;
+  }
+  html.dark .btn-primary-accent:hover {
+    color: #ECFDF5;
+  }
+
+  .text-primary-accent {
+    color: var(--accent-primary);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-bottom-sheet {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Hide scrollbar on horizontal mobile swipe strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Slide-over drawer smooth transitions */
+#drawer-backdrop {
+  transition: opacity 220ms ease;
+}
+
+#drawer-panel {
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  height: 100dvh;
+}
+
+#drawer-root.drawer-open #drawer-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#drawer-root.drawer-open #drawer-panel {
+  transform: translateX(0);
+}
+
+/* Modal entrance animation (slide-up sheet on mobile, subtle pop on desktop) */
+.modal-dialog {
+  animation: modalFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 639px) {
+  .modal-dialog {
+    animation: mobileSheetUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mobileSheetUp {
+  from {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Progress bar smooth width transition */
+.progress-fill {
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+/* Custom touch-friendly task checkbox */
+.task-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: 7px;
+  border: 2px solid #CBD5E1;
+  background-color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 150ms ease;
+}
+@media (min-width: 640px) {
+  .task-checkbox {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+  }
+}
+html.dark .task-checkbox {
+  border-color: #475569;
+}
+.task-checkbox:hover {
+  border-color: var(--accent-primary);
+}
+.task-checkbox:checked {
+  background-color: #10B981;
+  border-color: #10B981;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  background-size: 14px 14px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Toast animations */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.toast-enter {
+  animation: toastIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.7);
+}
+
+/* Hide number input spinners for cleaner THB entry */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
